@@ -60,7 +60,7 @@ This is entirely optional — if it's missing, the base weapon's stock icon is k
 
 Everything above only re-paints the existing 3D shape. If you want a skin that's an actual different *shape* — a different stock, a longer barrel, an attached scope molded into the model, whatever — you need a full geometry replacement instead of (well, in addition to) a texture swap.
 
-> **Before you start:** this feature depends on reflecting into TACZ-1.21.1's internal model-loading classes, and silently degrades to "texture-only" if it can't find what it's looking for on your TACZ build — see [Troubleshooting & Internals](Troubleshooting-and-Internals) for how to tell whether it's actually active on your setup. Don't be surprised if a first attempt just quietly doesn't apply; check the log.
+> **Before you start:** this feature depends on reflecting into TACZ-1.21.1's internal model-loading classes, and silently degrades to "texture-only" if it can't find what it's looking for on your TACZ build — see [Troubleshooting & Internals](07-Troubleshooting-and-Internals) for how to tell whether it's actually active on your setup. Don't be surprised if a first attempt just quietly doesn't apply; check the log.
 
 ### Step 1 — find the base weapon's real model location
 
@@ -104,7 +104,7 @@ Animations, sounds, and the base weapon's own icon are untouched by a geo-model 
 
 ### How players (and you) can tell a skin has a custom model
 
-The in-game Armory screen (see [In-Game UI](In-Game-UI)) marks any skin that successfully loaded a geo-model override with a small badge, and has a filter to show only those skins — handy for double-checking your own work in-game after a `/reload`.
+The in-game Armory screen (see [In-Game UI](05-In-Game-UI)) marks any skin that successfully loaded a geo-model override with a small badge, and has a filter to show only those skins — handy for double-checking your own work in-game after a `/reload`.
 
 ## Summary table
 
@@ -114,4 +114,4 @@ The in-game Armory screen (see [In-Game UI](In-Game-UI)) marks any skin that suc
 | Inventory icon | No | Same as texture | `textures/skins/<base_gun, ":"→"/">/<skin_id>_icon.png` |
 | Geo-model | No, only for shape changes | **Base weapon's own namespace** | `geo_models/<base model's dir>/<base model file>__skin_<skin_id>.json` |
 
-Next: now that a skin looks the part, learn how players actually get their hands on it — [Commands & Unlocking](Commands-and-Unlocking).
+Next: now that a skin looks the part, learn how players actually get their hands on it — [Commands & Unlocking](04-Commands-and-Unlocking).
