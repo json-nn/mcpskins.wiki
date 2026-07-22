@@ -47,7 +47,7 @@ MCPSkins loads every JSON file under any `data/*/skins/` folder, from every acti
 | `id` | yes | string | — | The skin's unique ID. See **"About IDs"** below — this is the single most important field to get right. |
 | `name` | yes | string | — | Display name shown in menus and chat. This is plain text, not a translation key — see the note below. |
 | `label_color` | yes | string | — | A hex color, e.g. `"0xFF5533"` or `"#FF5533"`. This is the single source of truth for the skin's accent/tint color wherever the mod shows one (menus, chat, the unlock item's icon tint). |
-| `rarity` | no | string | `"COMMON"` | One of `COMMON`, `UNCOMMON`, `RARE`, `EPIC`, `LEGENDARY`. Purely cosmetic/organizational — used for filtering, sorting, and the accent color in the Armory screen, and as the tier system for the [fusion mechanic](Commands-and-Unlocking). Unrecognized or blank values silently fall back to `COMMON`. |
+| `rarity` | no | string | `"COMMON"` | One of `COMMON`, `UNCOMMON`, `RARE`, `EPIC`, `LEGENDARY`. Purely cosmetic/organizational — used for filtering, sorting, and the accent color in the Armory screen, and as the tier system for the [fusion mechanic](04-Commands-and-Unlocking). Unrecognized or blank values silently fall back to `COMMON`. |
 | `collection` | no | string | `""` (none) | A free-text collection/set name, used to group related skins together in the Armory UI. |
 | `description` | no | string | `""` (none) | Short flavor text shown in the Armory's detail panel. |
 | `is_new` | no | boolean | `false` | Shows a "NEW" badge on the skin in the Armory grid. There's no automatic expiry — turn it off yourself once a skin isn't new anymore. |
@@ -117,4 +117,4 @@ If you're combining multiple community skin packs for the same weapon, merge the
 }
 ```
 
-Next: turn `ak74_golden` from a database entry into something that actually looks golden — [Adding Skins: the Resource Pack](Resourcepacks-Textures-and-Models).
+Next: turn `ak74_golden` from a database entry into something that actually looks golden — [Adding Skins: the Resource Pack](03-Resourcepacks-Textures-and-Models).
