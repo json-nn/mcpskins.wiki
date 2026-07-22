@@ -18,13 +18,13 @@ A "skin" in MCPSkins is a re-texture (and, optionally, a full 3D model replaceme
 
 | I want to... | Read this |
 |---|---|
-| Install MCPSkins and understand the basic requirements | [Getting Started](01-Getting-Started) |
-| Register a new skin (name, color, rarity...) | [Adding Skins: the Datapack](02-Datapacks-Adding-Skins) |
-| Add the actual texture/icon/3D model files for a skin | [Adding Skins: the Resource Pack](03-Resourcepacks-Textures-and-Models) |
-| Give skins to players, understand the fusion system | [Commands & Unlocking](04-Commands-and-Unlocking) |
-| Understand what players actually see and click on | [In-Game UI](05-In-Game-UI) |
-| Tweak button positions, fuse cost, permissions, etc. | [Configuration](06-Configuration) |
-| Understand why something silently isn't working, or how the reflection layer works | [Troubleshooting & Internals](07-Troubleshooting-and-Internals) |
+| Install MCPSkins and understand the basic requirements | [Getting Started](Getting-Started) |
+| Register a new skin (name, color, rarity...) | [Adding Skins: the Datapack](Datapacks-Adding-Skins) |
+| Add the actual texture/icon/3D model files for a skin | [Adding Skins: the Resource Pack](Resourcepacks-Textures-and-Models) |
+| Give skins to players, understand the fusion system | [Commands & Unlocking](Commands-and-Unlocking) |
+| Understand what players actually see and click on | [In-Game UI](In-Game-UI) |
+| Tweak button positions, fuse cost, permissions, etc. | [Configuration](Configuration) |
+| Understand why something silently isn't working, or how the reflection layer works | [Troubleshooting & Internals](Troubleshooting-and-Internals) |
 
 > **Note on the underlying mod ID.** Every internal reference in this wiki uses `mcpskins` as the mod's namespace (its ID), because that's the namespace used throughout the mod's own code and file paths. If your build renames the mod, swap the namespace accordingly everywhere you see `mcpskins:` below.
 
