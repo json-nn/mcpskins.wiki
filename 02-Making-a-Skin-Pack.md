@@ -2,7 +2,7 @@
 
 A skin pack is a folder or `.zip` you drop into the `mcpskins` folder (see [Getting Started](01-Getting-Started)). Inside it, you use the same `assets/` and `data/` layout Minecraft already uses for resource packs and datapacks, just combined under one root with no `pack.mcmeta` required.
 
-Building a skin has two parts: registering it in a JSON file (so it exists as data, players can own it, its name and rarity show up in menus) and giving it art (so it actually looks different). A skin with only the first part is real but invisible, it looks identical to the stock weapon until the matching texture is added. This page covers both, plus the optional full 3D model replacement for skins that change a weapon's shape, not just its color.
+Building a skin has two parts: registering it in a JSON file (so it exists as data, players can own it, its name and rarity show up in menus) and giving it art (so it actually looks different). A skin with only the first part is real but invisible, it looks identical to the stock weapon until the matching texture is added. This page covers both. Once that's working, there's a whole extra layer of optional stuff on the next page, a different shape, a custom HUD icon, a different look at a distance, see [Advanced Rendering Overrides](03-Advanced-Rendering-Overrides) when you're ready for it.
 
 ## Layout at a glance
 
@@ -13,19 +13,15 @@ my_pack/
 │       └── skins/
 │           └── <any_file_name>.json
 └── assets/
-    ├── mcpskins/
-    │   └── textures/
-    │       └── skins/
-    │           └── <sanitized_base_gun>/
-    │               ├── <skin_id>.png
-    │               └── <skin_id>_icon.png
-    └── <gun_pack_namespace>/
-        └── geo_models/
-            └── <base model's folder>/
-                └── <base_file>__skin_<skin_id>.json
+    └── mcpskins/
+        └── textures/
+            └── skins/
+                └── <sanitized_base_gun>/
+                    ├── <skin_id>.png
+                    └── <skin_id>_icon.png
 ```
 
-The geo-model branch is optional and only needed for shape-changing skins, covered near the end of this page.
+This is the layout for a basic skin. [Advanced Rendering Overrides](03-Advanced-Rendering-Overrides) adds a few more optional files on top of this same structure, so it's worth having this one down first.
 
 ## Registering a skin
 
@@ -74,7 +70,7 @@ MCPSkins loads every JSON file under any `data/*/skins/` folder, from every acti
 | `id` | yes | string | n/a | The skin's unique ID. See "About IDs" below, this is the single most important field to get right. |
 | `name` | yes | string | n/a | Display name shown in menus and chat. Plain text, not a translation key, see the note below. |
 | `label_color` | yes | string | n/a | A hex color, e.g. `"0xFF5533"` or `"#FF5533"`. This is the single source of truth for the skin's accent/tint color wherever the mod shows one (menus, chat, the unlock item's icon tint). |
-| `rarity` | no | string | `"COMMON"` | One of `COMMON`, `UNCOMMON`, `RARE`, `EPIC`, `LEGENDARY`. Purely cosmetic/organizational, used for filtering, sorting, the accent color in the Armory screen, and as the tier system for the [fusion mechanic](03-Commands-and-Unlocking). Unrecognized or blank values fall back to `COMMON`. |
+| `rarity` | no | string | `"COMMON"` | One of `COMMON`, `UNCOMMON`, `RARE`, `EPIC`, `LEGENDARY`. Purely cosmetic/organizational, used for filtering, sorting, the accent color in the Armory screen, and as the tier system for the [fusion mechanic](04-Commands-and-Unlocking). Unrecognized or blank values fall back to `COMMON`. |
 | `collection` | no | string | `""` (none) | A free-text collection/set name, used to group related skins together in the Armory UI. |
 | `description` | no | string | `""` (none) | Short flavor text shown in the Armory's detail panel. |
 | `is_new` | no | boolean | `false` | Shows a "NEW" badge on the skin in the Armory grid. There's no automatic expiry, turn it off yourself once a skin isn't new anymore. |
@@ -161,53 +157,6 @@ assets/mcpskins/textures/skins/tacz/m4a1/m4a1_cobra_icon.png
 
 Optional. If it's missing, the base weapon's stock icon is kept and only the 3D texture changes.
 
-### Full geo-model replacement (advanced)
-
-Everything above only repaints the existing shape. If you want a skin with an actual different shape (a different stock, a longer barrel, a molded-on scope) you need a full geometry replacement in addition to a texture swap.
-
-> This depends on reflecting into TACZ-1.21.1's internal model-loading classes, and quietly falls back to texture-only if it can't find what it needs on your TACZ build. See [Troubleshooting & Internals](06-Troubleshooting-and-Internals) for how to check whether it's active. Don't be surprised if a first attempt just doesn't apply, check the log.
-
-**Step 1: find the base weapon's real model location**
-
-Every gun pack points a weapon at a model file through its own weapon config (the same config that defines animations, sounds and geometry). You need the exact value of that model reference, MCPSkins reads it directly rather than guessing.
-
-Two ways to find it:
-
-- **Preferred**: open the gun pack's resource pack, find the weapon's display/config JSON, and copy the exact value of its model field verbatim.
-- **Fallback**: load into the game with any one geo-model skin already attempted (even a guess) and check the client log for a line starting with `[MCPSkins][diag] Base weapon's real model ResourceLocation:`. This prints the exact namespace and path MCPSkins read for whichever weapon first triggered the geo-model code path that session, once per session, not on demand, so treat it as a sanity check rather than a per-gun lookup tool.
-
-This value comes in what this wiki calls "collapsed form": no `geo_models/` prefix, no `.json` suffix. For example, a weapon from the `create_armorer` gun pack (`base_gun: "create_armorer:cannon_40mm_salamander"`) might report `create_armorer:gun/cannon_40mm_salamander_geo`, shorthand for the file physically at `assets/create_armorer/geo_models/gun/cannon_40mm_salamander_geo.json`, not a literal path itself.
-
-The namespace part of that value (`create_armorer` here) is the gun pack's own namespace, the same one that mod uses for all of its assets, and in practice it's the same namespace you already used before the `:` in `base_gun`. It has nothing to do with the individual weapon's own name, so don't expect it to change from one weapon to the next inside the same gun pack, every weapon that pack adds will report this same namespace, just with a different path after it. Still, always pull the exact value from step 1 rather than assuming, a gun pack is free to reference a model from a different namespace if it wants to.
-
-**Step 2: name and place your skin's model file**
-
-Given the base model's collapsed form `<namespace>:<dir>/<base_file_name>` and your skin's `id`, the model must physically exist at:
-
-```
-assets/<namespace>/geo_models/<dir>/<base_file_name>__skin_<sanitized_skin_id>.json
-```
-
-`<sanitized_skin_id>` is your skin's `id` with any `:` or `/` replaced by `_` (only relevant if the id has a namespace prefix).
-
-For base model `create_armorer:gun/cannon_40mm_salamander_geo` and skin id `cannon_40mm_salamander_galaxy`:
-
-```
-assets/create_armorer/geo_models/gun/cannon_40mm_salamander_geo__skin_cannon_40mm_salamander_galaxy.json
-```
-
-Note this lives under the **gun pack's own namespace** (`create_armorer` here), not `mcpskins`, unlike the texture files above. Geometry has to sit alongside the original model for TACZ's own asset pipeline to find and parse it.
-
-**The one hard requirement: matching bone names**
-
-MCPSkins doesn't reimplement TACZ's model parser, it asks TACZ's own code to parse your file exactly like it would a real weapon, by building a copy of the base weapon's config with only the model field swapped. That means your file gets parsed with fully accurate engine behavior, but it also means **your replacement model's skeleton (bone names) has to match what the base weapon's animations expect.** If a bone the animation system looks for is missing, the skin fails to build safely, with a warning in the log, and falls back to the base geometry, rather than crashing anything.
-
-**Everything else stays the base weapon's**
-
-Animations, sounds and the base weapon's icon are untouched by a geo-model swap, only the shape changes. Pair it with a texture (above) so the new shape is also re-colored, a geo-only skin with no matching texture shows the new shape wearing the old weapon's texture.
-
-The in-game Armory screen (see [In-Game UI](04-In-Game-UI)) marks any skin that loaded a geo-model override with a small badge, with a filter to show only those, handy for double-checking your own work after a `/reload`.
-
 ## A complete example
 
 Putting it together, here's `ak74_golden` as a full skin pack folder, including a rarity, description, and an icon:
@@ -256,6 +205,7 @@ golden_ak_pack/
 | Registration JSON | Yes | any | `data/<namespace>/skins/<file>.json` |
 | Texture | Yes, to visually differ from stock | `mcpskins` (or the skin id's own namespace) | `textures/skins/<base_gun, ":"→"/">/<skin_id>.png` |
 | Inventory icon | No | Same as texture | `textures/skins/<base_gun, ":"→"/">/<skin_id>_icon.png` |
-| Geo-model | No, only for shape changes | **The gun pack's own namespace** | `geo_models/<base model's dir>/<base model file>__skin_<skin_id>.json` |
 
-Next: now that a skin exists and looks the part, learn how players actually get their hands on it, [Commands & Unlocking](03-Commands-and-Unlocking).
+That covers a normal skin from start to finish. If you want to change the weapon's actual shape, its HUD icon, or how it looks at a distance, that's all on the next page: [Advanced Rendering Overrides](03-Advanced-Rendering-Overrides).
+
+Next: now that a skin exists and looks the part, learn how players actually get their hands on it, [Commands & Unlocking](04-Commands-and-Unlocking).
