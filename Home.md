@@ -24,10 +24,11 @@ Skins are added through skin packs: plain folders or `.zip` files you drop into 
 |---|---|
 | Install MCPSkins and understand the basic requirements | [Getting Started](01-Getting-Started) |
 | Build a skin pack: register a skin and give it art | [Making a Skin Pack](02-Making-a-Skin-Pack) |
-| Give skins to players, understand the fusion system | [Commands & Unlocking](03-Commands-and-Unlocking) |
-| Understand what players actually see and click on | [In-Game UI](04-In-Game-UI) |
-| Tweak button positions, fuse cost, permissions, etc. | [Configuration](05-Configuration) |
-| Understand why something silently isn't working, or how the mod works under the hood | [Troubleshooting & Internals](06-Troubleshooting-and-Internals) |
+| Change a weapon's actual shape, its HUD icon, or how it looks at a distance | [Advanced Rendering Overrides](03-Advanced-Rendering-Overrides) |
+| Give skins to players, understand the fusion system | [Commands & Unlocking](04-Commands-and-Unlocking) |
+| Understand what players actually see and click on | [In-Game UI](05-In-Game-UI) |
+| Tweak button positions, fuse cost, permissions, etc. | [Configuration](06-Configuration) |
+| Understand why something silently isn't working, or how the mod works under the hood | [Troubleshooting & Internals](07-Troubleshooting-and-Internals) |
 
 > **Note on the underlying mod ID.** Every internal reference in this wiki uses `mcpskins` as the mod's namespace (its ID), because that's the namespace used throughout the mod's own code and file paths. If your build renames the mod, swap the namespace accordingly everywhere you see `mcpskins:` below.
 
