@@ -30,18 +30,33 @@ Also worth knowing: whether a texture file exists is cached in memory per sessio
 
 Expected, if you haven't added an `_icon.png`, see [the icon section](02-Making-a-Skin-Pack#the-inventory-icon). It's a genuinely separate, optional file.
 
+### I added a HUD icon and it's not showing
+
+Same story as the inventory icon above: the HUD icon is a genuinely separate file from both the 3D texture and the inventory icon, so nothing else you've already added pulls it in automatically. Double check the file name ends in `_hud`, sits in the exact same folder as your main skin texture, and that you've done a resource reload (`F3+T`) since adding it. See [the HUD icon section](03-Advanced-Rendering-Overrides#the-hud-icon) for the exact path.
+
+If you're relying on the "out of ammo" variant, remember it only ever shows up once the magazine is actually empty, so testing it means running dry, not just switching skins.
+
 ### I added a geo-model file and the shape didn't change
 
 Work through this in order:
 
 1. **Is full geo-model replacement even active on your TACZ build at all?** Check the log once at startup (or the first time any geo-model skin is attempted) for a warning starting with `Full geo-model skin replacement disabled`. If you see it, this feature couldn't find what it needs in your specific TACZ build, texture/icon skins are unaffected, but no geometry swap will work until that's resolved (see "Why does this depend on reflection at all?" below).
-2. **Is the base model location actually right?** Don't guess it, pull it straight from the gun pack's own weapon config, as described in [Making a Skin Pack](02-Making-a-Skin-Pack#full-geo-model-replacement-advanced). A wrong namespace/folder here is the number one cause of "nothing happens."
+2. **Is the base model location actually right?** Don't guess it, pull it straight from the gun pack's own weapon config, as described in [Advanced Rendering Overrides](03-Advanced-Rendering-Overrides#full-geo-model-replacement-advanced).
 3. **Does the file physically exist, but TACZ still doesn't "see" it?** These are two different checks internally, the mod first confirms the file exists in a resource pack, then separately asks TACZ's own model registry whether it recognizes that same location. If the first passes but the second fails, you'll see a warning like `TACZ's internal model registry doesn't recognize it, likely a folder/naming mismatch`. This means the file exists but isn't in a place/format TACZ's own asset loader is scanning, re-check the base model's exact location rather than the mod's fallback logic.
-4. **Skeleton mismatch.** If you see `the skin's geo-model skeleton likely doesn't match the base weapon's animations`, your replacement model is missing a bone the base weapon's animations expect. This is the one geo-model requirement that's non-negotiable, see the bone-matching note in [Making a Skin Pack](02-Making-a-Skin-Pack#full-geo-model-replacement-advanced).
+4. **Skeleton mismatch.** If you see `the skin's geo-model skeleton likely doesn't match the base weapon's animations`, your replacement model is missing a bone the base weapon's animations expect. This is the one geo-model requirement that's non-negotiable, see the bone-matching note in [Advanced Rendering Overrides](03-Advanced-Rendering-Overrides#full-geo-model-replacement-advanced).
+
+### I added a LOD model or texture and nothing changes
+
+1. **Does the base weapon actually have an LOD to begin with?** Not every weapon does, it depends on the gun pack, not on MCPSkins. Open the weapon's own display JSON and check for a `"lod"` block before assuming anything's broken, see [Advanced Rendering Overrides](03-Advanced-Rendering-Overrides#level-of-detail-lod).
+2. **Are you actually looking at it?** LOD only renders at a distance and in third person. Holding the weapon and looking at it in first person will never show it, no matter how correctly everything's set up. Step back, or have someone else look at you holding it.
+3. **Is LOD support active on your TACZ build at all?** Check the log for a warning starting with `LOD geo-model/texture skin replacement disabled`. If you see it, this specific layer couldn't find what it needs on your TACZ build, everything else keeps working, but LOD art won't apply until that's resolved.
+4. **Path and namespace right?** The LOD texture and model live at their own paths, anchored to the base weapon's real LOD location, not guessed. Walk back through [Advanced Rendering Overrides](03-Advanced-Rendering-Overrides#level-of-detail-lod) and double check against the actual value from the weapon's display JSON.
+
+Unlike the main model, a broken LOD model doesn't need matching bone names and won't log a skeleton warning, it just quietly fails to build, and the base weapon's full-detail model gets used at every distance instead. So if you see no warning at all and it's still not applying, points 1 or 2 above are the likely cause.
 
 ### Fuse isn't working / the button or toggle isn't showing
 
-Check [Configuration](05-Configuration), `fusion.enabled` and `refit_toggle_button.enabled` both do exactly what they say, and both default to on, so if either's off it was turned off on purpose somewhere.
+Check [Configuration](06-Configuration), `fusion.enabled` and `refit_toggle_button.enabled` both do exactly what they say, and both default to on, so if either's off it was turned off on purpose somewhere.
 
 ### Can I skin a weapon from a gun pack that isn't the "main" one?
 
@@ -57,21 +72,23 @@ Normally a resource pack has to be enabled by the player and a datapack has to b
 
 ### The core trick: a second, independent "what skin is this" value
 
-TACZ identifies a weapon purely by its `GunId`. MCPSkins adds a second, completely separate piece of data to the item stack recording which skin (if any) is applied, and never touches `GunId` itself. This value is persistent (survives a relog/server restart) and server-authoritative (a client can't fake owning or wearing a skin it hasn't been granted, every equip round-trips through server validation, as described on the [In-Game UI page](04-In-Game-UI#what-equipping-actually-does-under-the-hood)).
+TACZ identifies a weapon purely by its `GunId`. MCPSkins adds a second, completely separate piece of data to the item stack recording which skin (if any) is applied, and never touches `GunId` itself. This value is persistent (survives a relog/server restart) and server-authoritative (a client can't fake owning or wearing a skin it hasn't been granted, every equip round-trips through server validation, as described on the [In-Game UI page](05-In-Game-UI#what-equipping-actually-does-under-the-hood)).
 
-Actually rendering the skin happens by intercepting the exact moment TACZ asks "what does this weapon look like" and, if a skin is set, substituting a patched copy of the answer, with the substitute texture/icon/geometry, before TACZ ever draws it. This is why re-skinning never disturbs attachments, ammo, or anything else TACZ itself is tracking on the item.
+Actually rendering the skin happens by intercepting the exact moment TACZ asks "what does this weapon look like" and, if a skin is set, substituting a patched copy of the answer, with the substitute texture/icon/HUD icon/geometry, before TACZ ever draws it. This is why re-skinning never disturbs attachments, ammo, or anything else TACZ itself is tracking on the item.
 
 ### Why reflection, and why it's fork-specific
 
-TACZ-1.21.1 doesn't expose an official API for "swap this weapon's rendered model." Rather than duplicating a large, private, version-specific chunk of TACZ's own asset-loading and model-parsing pipeline (fragile in its own right, and guaranteed to drift out of sync with TACZ's actual behavior over time), MCPSkins locates the small number of internal fields/constructors it needs via Java reflection, once per session, and, for the full geometry-replacement path specifically, hands the actual parsing back to TACZ's own code rather than re-implementing it. The result renders exactly as TACZ itself would render a "real" weapon with that model, because it is TACZ's own model-loading code doing the work.
+TACZ-1.21.1 doesn't expose an official API for "swap this weapon's rendered model." Rather than duplicating a large, private, version-specific chunk of TACZ's own asset-loading and model-parsing pipeline (fragile in its own right, and guaranteed to drift out of sync with TACZ's actual behavior over time), MCPSkins locates the small number of internal fields/constructors it needs via Java reflection, once per session, and, for the full geometry-replacement path specifically (both the main model and the separate LOD model), hands the actual parsing back to TACZ's own code rather than re-implementing it. The result renders exactly as TACZ itself would render a "real" weapon with that model, because it is TACZ's own model-loading code doing the work.
 
 The tradeoff is exactly what you'd expect: this is tied to the internal shape of this specific TACZ-1.21.1 fork build, not a stable public contract. If a future build of the fork renames or restructures the handful of internal fields this depends on, the affected feature, and only that feature, stops working, with a warning logged once rather than a crash. Each layer is independently optional and fails soft:
 
-| If this internal detail changes upstream... | ...this (and only this) stops working | Everything else keeps working |
+| If this internal detail changes upstream... | ...this stops working | Everything else keeps working |
 |---|---|---|
-| The weapon-display constructor/config shape | Full geo-model replacement | Texture and icon re-skinning |
+| The weapon-display constructor/config shape | Full geo-model replacement and LOD replacement, both of them rebuild the same kind of instance | Texture, icon, and HUD re-skinning |
+| The nested LOD config field, or its two sub-fields | LOD texture and LOD model replacement specifically | Full geo-model replacement for the main model, plus texture, icon, and HUD |
 | The private texture field name | Falls back to a slower public getter (a known minor race-condition risk during resource reloads, logged once) | Everything else |
-| The 2D icon field (name unverified, several candidates tried) | Icon overrides | 3D texture re-skinning |
-| `sun.misc.Unsafe` being blocked by the JVM/environment | All texture/icon patching | Nothing, this would be unusual for a normal Minecraft install |
+| The HUD texture field names | HUD icon overrides, both the normal and out-of-ammo variants | Everything else, texture, icon, geo-model, and LOD are all unaffected |
+| The 2D icon field (name unverified, several candidates tried) | Icon overrides | Texture, HUD, and any geometry replacement |
+| `sun.misc.Unsafe` being blocked by the JVM/environment | All texture/icon/HUD patching, and any geo-model or LOD replacement, all of it relies on the same low-level trick | Nothing, this would be unusual for a normal Minecraft install |
 
 None of these failure modes crash the game or the server, each one degrades to "that particular visual layer stays stock" and logs a one-time warning explaining exactly what to check (all quoted verbatim in the FAQ above). If you're maintaining a fork or updating past a TACZ version bump and skins stop rendering correctly, start by reading whatever warning appeared once at startup, it names the exact class/field it went looking for.
