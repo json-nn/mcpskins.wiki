@@ -1,0 +1,133 @@
+# Advanced Rendering Overrides
+
+[Making a Skin Pack](02-Making-a-Skin-Pack) covers what most skins actually need: a registration entry, a texture, maybe a custom icon. This page is for going further, changing a weapon's actual shape, giving it a custom HUD icon, or reskinning the separate low-detail model TACZ shows at a distance. Everything on this page is optional, and everything fails quietly back to the base weapon's own asset if a file is missing or something doesn't line up. Adding none of it just means a skin behaves exactly as described on the previous page.
+
+## Full geo-model replacement (advanced)
+
+If you want a skin with an actual different shape, not just a different paint job (a different stock, a longer barrel, a molded-on scope), you need a full geometry replacement in addition to a texture swap.
+
+> This depends on reflecting into TACZ-1.21.1's internal model-loading classes, and quietly falls back to texture-only if it can't find what it needs on your TACZ build. See [Troubleshooting & Internals](07-Troubleshooting-and-Internals) for how to check whether it's active. Don't be surprised if a first attempt just doesn't apply, check the log.
+
+**Step 1: find the base weapon's real model location**
+
+Every gun pack points a weapon at a model file through its own weapon config (the same config that defines animations, sounds and geometry). You need the exact value of that model reference, MCPSkins reads it directly rather than guessing.
+
+Two ways to find it:
+
+- **Preferred**: open the gun pack's resource pack, find the weapon's display/config JSON, and copy the exact value of its model field verbatim.
+- **Fallback**: load into the game with any one geo-model skin already attempted (even a guess) and check the client log for a line starting with `[MCPSkins][diag] Base weapon's real model ResourceLocation:`. This prints the exact namespace and path MCPSkins read for whichever weapon first triggered the geo-model code path that session, once per session, not on demand, so treat it as a sanity check rather than a per-gun lookup tool.
+
+This value comes in what this wiki calls "collapsed form": no `geo_models/` prefix, no `.json` suffix. For example, a weapon from the `create_armorer` gun pack (`base_gun: "create_armorer:cannon_40mm_salamander"`) might report `create_armorer:gun/cannon_40mm_salamander_geo`, shorthand for the file physically at `assets/create_armorer/geo_models/gun/cannon_40mm_salamander_geo.json`, not a literal path itself.
+
+The namespace part of that value (`create_armorer` here) is the gun pack's own namespace, the same one that mod uses for all of its assets, and in practice it's the same namespace you already used before the `:` in `base_gun`. It has nothing to do with the individual weapon's own name, so don't expect it to change from one weapon to the next inside the same gun pack, every weapon that pack adds will report this same namespace, just with a different path after it. Still, always pull the exact value from step 1 rather than assuming, a gun pack is free to reference a model from a different namespace if it wants to.
+
+**Step 2: name and place your skin's model file**
+
+Given the base model's collapsed form `<namespace>:<dir>/<base_file_name>` and your skin's `id`, the model must physically exist at:
+
+```
+assets/<namespace>/geo_models/<dir>/<base_file_name>__skin_<sanitized_skin_id>.json
+```
+
+`<sanitized_skin_id>` is your skin's `id` with any `:` or `/` replaced by `_` (only relevant if the id has a namespace prefix).
+
+For base model `create_armorer:gun/cannon_40mm_salamander_geo` and skin id `cannon_40mm_salamander_galaxy`:
+
+```
+assets/create_armorer/geo_models/gun/cannon_40mm_salamander_geo__skin_cannon_40mm_salamander_galaxy.json
+```
+
+Note this lives under the **gun pack's own namespace** (`create_armorer` here), not `mcpskins`, unlike the texture files on the previous page. Geometry has to sit alongside the original model for TACZ's own asset pipeline to find and parse it.
+
+**The one hard requirement: matching bone names**
+
+MCPSkins doesn't reimplement TACZ's model parser, it asks TACZ's own code to parse your file exactly like it would a real weapon, by building a copy of the base weapon's config with only the model field swapped. That means your file gets parsed with fully accurate engine behavior, but it also means **your replacement model's skeleton (bone names) has to match what the base weapon's animations expect.** If a bone the animation system looks for is missing, the skin fails to build safely, with a warning in the log, and falls back to the base geometry, rather than crashing anything.
+
+**Everything else stays the base weapon's**
+
+Animations, sounds and the base weapon's icon are untouched by a geo-model swap, only the shape changes. Pair it with a texture from [Making a Skin Pack](02-Making-a-Skin-Pack#the-texture) so the new shape is also re-colored, a geo-only skin with no matching texture shows the new shape wearing the old weapon's texture.
+
+The in-game Armory screen (see [In-Game UI](05-In-Game-UI)) marks any skin that loaded a geo-model override with a small badge, with a filter to show only those, handy for double-checking your own work after a `/reload`.
+
+## The HUD icon
+
+TACZ shows a small icon in the bottom right of the screen while you're holding a gun: a plain silhouette of the weapon next to the ammo count. That's a separate image from both the 3D model's texture and the inventory icon, so neither file from the previous page touches it.
+
+**Path**: same folder as the texture, same skin id, with `_hud` appended.
+
+```
+assets/mcpskins/textures/skins/tacz/m4a1/m4a1_cobra_hud.png
+```
+
+Keep the base weapon's aspect ratio (3:1), or it'll look squashed or stretched next to the ammo counter.
+
+Optional. If it's missing, the base weapon's stock HUD icon stays, exactly like a missing `_icon.png` leaves the stock inventory icon.
+
+There's also an "out of ammo" variant, shown in place of the normal HUD icon while the magazine is empty. Same idea, `_hud_empty` instead of `_hud`:
+
+```
+assets/mcpskins/textures/skins/tacz/m4a1/m4a1_cobra_hud_empty.png
+```
+
+Some base weapons don't define one of their own, in which case TACZ just tints the normal HUD icon red once you run dry instead of swapping to a different image. If you don't provide `_hud_empty.png` for your skin either, you get the same behavior: a red tint on your `_hud.png` when the mag is empty.
+
+## Level of detail (LOD)
+
+At a distance, and in third person, TACZ swaps to a separate, lower-detail model and texture for performance. This is a different pair of files from everything covered so far, and one thing is worth knowing up front: not every weapon has one. Whether it does is decided by the gun pack, not by MCPSkins, so if the base weapon never set one up, there's nothing here to override, and adding these files won't do anything.
+
+Every weapon in TACZ's own default gun pack has one, so this is worth doing if you're skinning one of those. A third-party gun pack might not bother.
+
+**Finding out whether it applies, and where the base files live**
+
+Open the gun pack's own display JSON for the weapon (the same file that defines the model, the HUD icon, and the animations) and look for a `"lod"` block:
+
+```json
+"lod": {
+  "model": "tacz:gun/lod/kar98",
+  "texture": "tacz:gun/lod/kar98"
+}
+```
+
+If that block is missing entirely, stop here, this weapon has no LOD to skin. If it's there, `model` and `texture` are your starting points for the two overrides below.
+
+**The texture**
+
+Same idea as the HUD icon: an extra file, this time with `_lod` appended, sitting right next to your main skin texture.
+
+```
+assets/mcpskins/textures/skins/tacz/kar98/kar98_golden_lod.png
+```
+
+Optional, and independent from your main texture. You can reskin the close-up model without touching the LOD, or reskin the LOD without touching the close-up model, whichever makes sense for the skin.
+
+**The model**
+
+For an actual shape change at a distance, not just a different paint job, place a geo-model file next to the base weapon's own LOD model, the exact same naming scheme as the main geo-model override above, just anchored to the LOD path instead of the main one.
+
+Given a base LOD model of `tacz:gun/lod/kar98` and a skin id of `kar98_golden`:
+
+```
+assets/tacz/geo_models/gun/lod/kar98__skin_kar98_golden.json
+```
+
+This lives under the gun pack's own namespace, same as the main geo-model override, not under `mcpskins`.
+
+**One thing that's actually easier here than the main model**
+
+The main geo-model replacement has one hard requirement: the replacement's bone names have to match what the base weapon's animations expect, or it fails to build. The LOD model has no such requirement, it isn't animated the same way, TACZ just needs a valid model and texture pair, nothing about bones. If something's wrong with your LOD model, it simply doesn't get built, and TACZ falls back to rendering the full-detail model at every distance for that skin. You lose the performance benefit, nothing crashes and nothing needs urgent fixing.
+
+**Testing it**
+
+The obvious trap: if you're checking your work by looking at the gun in your own hands, you'll never see the LOD, first-person view never uses it. Step back and look at another player holding it, or drop the weapon on the ground and back away, or ask someone else to check for you.
+
+## Summary table
+
+| Asset | Required? | Namespace | Path |
+|---|---|---|---|
+| Geo-model | No, only for a full shape change | The gun pack's own namespace | `geo_models/<base model's dir>/<base model file>__skin_<skin_id>.json` |
+| HUD icon | No | Same as texture | `textures/skins/<base_gun, ":"→"/">/<skin_id>_hud.png` |
+| HUD icon, out of ammo | No | Same as texture | `textures/skins/<base_gun, ":"→"/">/<skin_id>_hud_empty.png` |
+| LOD texture | No, and only if the base weapon has an LOD | Same as texture | `textures/skins/<base_gun, ":"→"/">/<skin_id>_lod.png` |
+| LOD model | No, and only if the base weapon has an LOD | The gun pack's own namespace | `geo_models/<base LOD model's dir>/<base LOD model file>__skin_<skin_id>.json` |
+
+Next: [Commands & Unlocking](04-Commands-and-Unlocking), getting these skins into players' hands.
