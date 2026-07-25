@@ -8,7 +8,7 @@ Every player has a personal, persistent set of unlocked skin IDs. It survives de
 
 ## Server commands: `/mcpskins`
 
-These require operator permission (specifically, permission level ≥ the `adminCommandPermissionLevel` setting, default **4**, i.e. full op, configurable, see [Configuration](05-Configuration)).
+These require operator permission (specifically, permission level ≥ the `adminCommandPermissionLevel` setting, default **4**, i.e. full op, configurable, see [Configuration](06-Configuration)).
 
 | Command | Effect |
 |---|---|
@@ -35,7 +35,7 @@ Hovering over an unused item in an inventory shows which skin it unlocks (or a w
 
 ### Fusing: turning duplicates into something better
 
-Shift + right-click on an unlock item instead fuses it: it scans the player's entire inventory (not just the item in hand) for unlock items whose target skin is the same rarity tier as the one in hand, consumes a configurable number of them (default **3**, see [Configuration](05-Configuration)), and grants back one random unlock item of the next rarity tier up (`COMMON → UNCOMMON → RARE → EPIC → LEGENDARY`).
+Shift + right-click on an unlock item instead fuses it: it scans the player's entire inventory (not just the item in hand) for unlock items whose target skin is the same rarity tier as the one in hand, consumes a configurable number of them (default **3**, see [Configuration](06-Configuration)), and grants back one random unlock item of the next rarity tier up (`COMMON → UNCOMMON → RARE → EPIC → LEGENDARY`).
 
 A few behaviors worth knowing:
 
@@ -43,10 +43,10 @@ A few behaviors worth knowing:
 - `LEGENDARY` is a dead end, trying to fuse a legendary-tier item tells the player there's nowhere higher to go, and nothing is consumed.
 - If no skin exists yet at the next rarity tier at all (e.g. you haven't registered any `EPIC` skins), the same "nothing to fuse into" message is shown and nothing is consumed.
 - Creative-mode players with instant-build don't need to actually hold the items, the inventory-scan/consumption step is skipped entirely for them, so it's a fast way to preview higher-rarity skins while building a pack, without needing a real inventory full of duplicates.
-- The whole feature can be turned off server-wide (`fusion.enabled`, see [Configuration](05-Configuration)).
+- The whole feature can be turned off server-wide (`fusion.enabled`, see [Configuration](06-Configuration)).
 
 ## The client-side Armory command
 
-`/mcpskins armory` opens the full-screen Armory catalog (see [In-Game UI](04-In-Game-UI)), this one needs no permission at all and runs entirely on the player's own client, since it's just opening a menu, not changing any data. `/mcpskins armory <skinId>` opens it pre-focused on a specific skin, this is what the clickable skin name in unlock/fuse chat messages uses under the hood, not something players typically type by hand.
+`/mcpskins armory` opens the full-screen Armory catalog (see [In-Game UI](05-In-Game-UI)), this one needs no permission at all and runs entirely on the player's own client, since it's just opening a menu, not changing any data. `/mcpskins armory <skinId>` opens it pre-focused on a specific skin, this is what the clickable skin name in unlock/fuse chat messages uses under the hood, not something players typically type by hand.
 
-Next: what all of this actually looks like from inside the game, [In-Game UI](04-In-Game-UI).
+Next: what all of this actually looks like from inside the game, [In-Game UI](05-In-Game-UI).
