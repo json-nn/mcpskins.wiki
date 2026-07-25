@@ -28,7 +28,7 @@ These live in the world's server config and apply to everyone on that server, re
 
 | Setting | Default | What it does |
 |---|---|---|
-| `fusion.enabled` | `true` | Master switch for the [shift-right-click fuse mechanic](03-Commands-and-Unlocking#fusing-turning-duplicates-into-something-better). Set `false` to disable it entirely. |
+| `fusion.enabled` | `true` | Master switch for the [shift-right-click fuse mechanic](04-Commands-and-Unlocking#fusing-turning-duplicates-into-something-better). Set `false` to disable it entirely. |
 | `fusion.cost` | `3` | How many same-rarity unlock items are consumed per fuse roll (2–10). |
 | `access.allowLockedSkinPreview` | `true` | Whether the refit-screen carousel and Armory allow the client-only visual preview of a skin the player doesn't own. Turning this off means players can only browse locked skins' names/rarity/description, without the "try it on" preview. |
 | `access.equipBypassPermissionLevel` | `2` | Minimum permission level that can equip any skin regardless of ownership, useful for staff/testers who want to try skins without running unlock commands on themselves first. |
@@ -41,4 +41,4 @@ These live in the world's server config and apply to everyone on that server, re
 - Client: the usual per-instance NeoForge client config location, and it loads early enough that the mods-list "Config" screen can open before a world is even loaded, settings there always apply to your next screen open.
 - Server: `world/serverconfig/`, meaning it's per-world, not global to the server jar. If you run multiple worlds/servers off the same install, each needs its own server config edited (or copied) separately.
 
-Next: if something isn't behaving the way this wiki says it should, or you're curious what's actually happening under the hood, [Troubleshooting & Internals](06-Troubleshooting-and-Internals).
+Next: if something isn't behaving the way this wiki says it should, or you're curious what's actually happening under the hood, [Troubleshooting & Internals](07-Troubleshooting-and-Internals).
