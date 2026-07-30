@@ -11,7 +11,7 @@ Before checking the JSON or the art, make sure the pack itself is actually being
 1. Is it directly inside `mcpskins`, not nested one folder deeper? A very common mistake when exporting a zip is ending up with `mcpskins/my_pack/my_pack/assets/...`, an extra folder layer from how the zip was created. `assets/` and `data/` need to sit at the pack's own root, one level inside `mcpskins`.
 2. Is it actually a `.zip`? Other archive formats (`.rar`, `.7z`) aren't recognized, only plain folders and `.zip` files.
 3. Does the pack contain at least one of `assets/` or `data/`? An empty or unrelated folder sitting in `mcpskins` is ignored silently rather than causing an error, so a typo'd folder name won't show up anywhere in the log to hint at the problem.
-4. Try a resource reload (`F3+T`) for the art side and `/reload` for the registration side before assuming it's broken, both rescan `mcpskins` for new or changed packs, you don't need to fully restart the game for a pack you just added.
+4. Try `/reload` before assuming it's broken, it rescans `mcpskins` for new or changed packs on the server, both the registration and the art at once, you don't need to fully restart to pick up a pack you just added. There's no separate client-side step for discovery anymore, `F3+T` doesn't find new packs, only `/reload` does (see "Skin packs don't live on the client anymore" below if you're wondering why).
 
 ### I added a skin's JSON but it doesn't show up anywhere in-game
 
@@ -24,7 +24,7 @@ Before checking the JSON or the art, make sure the pack itself is actually being
 
 This is almost always a texture path problem, not a registration problem. Walk through the [texture path rules](02-Making-a-Skin-Pack#the-texture) again carefully, the most common mistakes are forgetting to turn `:` into `/` in the `base_gun` folder name, putting the file under the wrong namespace (it defaults to `mcpskins`, not the gun pack's own namespace, unless your skin `id` explicitly says otherwise), or a mismatched skin `id` between the JSON and the file name.
 
-Also worth knowing: whether a texture file exists is cached in memory per session for performance, since this check would otherwise run on nearly every render frame. That cache clears itself automatically on any client-side resource reload (`F3+T`, toggling a resource pack, or a full relaunch), so if you're actively iterating on art, a resource reload is enough, you don't need to restart the whole game.
+Also worth knowing, now that art is streamed rather than read from a local pack: each client keeps whatever it's already fetched cached in memory for the rest of the session, so it doesn't ask the server for the same file twice. That's normally invisible, but it means if you're actively repainting a texture that a client has already loaded once this session (yourself, testing, most likely), that client won't see the new version just from you running `/reload`, `/reload` only refreshes what the *server* hands out next. Do a resource reload (`F3+T`) on the client, or just reconnect, and it'll re-fetch. A skin nobody's rendered yet this session doesn't have this problem, `/reload` alone is enough for anything new.
 
 ### The 3D weapon changed, but the inventory icon didn't
 
@@ -32,7 +32,7 @@ Expected, if you haven't added an `_icon.png`, see [the icon section](02-Making-
 
 ### I added a HUD icon and it's not showing
 
-Same story as the inventory icon above: the HUD icon is a genuinely separate file from both the 3D texture and the inventory icon, so nothing else you've already added pulls it in automatically. Double check the file name ends in `_hud`, sits in the exact same folder as your main skin texture, and that you've done a resource reload (`F3+T`) since adding it. See [the HUD icon section](03-Advanced-Rendering-Overrides#the-hud-icon) for the exact path.
+Same story as the inventory icon above: the HUD icon is a genuinely separate file from both the 3D texture and the inventory icon, so nothing else you've already added pulls it in automatically. Double check the file name ends in `_hud`, sits in the exact same folder as your main skin texture, and that the server's actually picked it up with a `/reload` since you added it. If you already loaded this exact skin earlier in the same client session, also do a resource reload (`F3+T`) or reconnect, otherwise you're still looking at what got cached before the HUD file existed, see the note on this in the previous FAQ entry. See [the HUD icon section](03-Advanced-Rendering-Overrides#the-hud-icon) for the exact path.
 
 If you're relying on the "out of ammo" variant, remember it only ever shows up once the magazine is actually empty, so testing it means running dry, not just switching skins.
 
@@ -40,9 +40,9 @@ If you're relying on the "out of ammo" variant, remember it only ever shows up o
 
 Work through this in order:
 
-1. **Is full geo-model replacement even active on your TACZ build at all?** Check the log once at startup (or the first time any geo-model skin is attempted) for a warning starting with `Full geo-model skin replacement disabled`. If you see it, this feature couldn't find what it needs in your specific TACZ build, texture/icon skins are unaffected, but no geometry swap will work until that's resolved (see "Why does this depend on reflection at all?" below).
+1. **Is full geo-model replacement even active on your TACZ build at all?** Check the log once at startup (or the first time any geo-model skin is attempted) for a warning starting with `Full geo-model skin replacement disabled`. If you see it, this feature couldn't find what it needs in your specific TACZ build, texture/icon skins are unaffected, but no geometry swap will work until that's resolved (see "Why reflection, and why it's fork-specific" below).
 2. **Is the base model location actually right?** Don't guess it, pull it straight from the gun pack's own weapon config, as described in [Advanced Rendering Overrides](03-Advanced-Rendering-Overrides#full-geo-model-replacement-advanced).
-3. **Does the file physically exist, but TACZ still doesn't "see" it?** These are two different checks internally, the mod first confirms the file exists in a resource pack, then separately asks TACZ's own model registry whether it recognizes that same location. If the first passes but the second fails, you'll see a warning like `TACZ's internal model registry doesn't recognize it, likely a folder/naming mismatch`. This means the file exists but isn't in a place/format TACZ's own asset loader is scanning, re-check the base model's exact location rather than the mod's fallback logic.
+3. **Does the file exist on the server at all, and does it actually parse?** These are two different checks. If the path is wrong, the server just doesn't have a file there, and the skin silently falls back to the base geometry exactly like a missing texture would, no warning logged, so a wrong path and a genuinely-missing-on-purpose file look identical from the log. If the path *is* right and the file arrives but isn't valid geo-model JSON (or trips up something MCPSkins didn't expect), you'll instead see a warning like `Failed to parse/inject network-delivered geo-model`, which points at the file's content rather than its location, double check it's valid JSON and actually matches TACZ's geo-model schema before suspecting anything else.
 4. **Skeleton mismatch.** If you see `the skin's geo-model skeleton likely doesn't match the base weapon's animations`, your replacement model is missing a bone the base weapon's animations expect. This is the one geo-model requirement that's non-negotiable, see the bone-matching note in [Advanced Rendering Overrides](03-Advanced-Rendering-Overrides#full-geo-model-replacement-advanced).
 
 ### I added a LOD model or texture and nothing changes
@@ -68,7 +68,15 @@ Feel free to stop reading here if you're just running a server, nothing below ch
 
 ### Skin packs don't need a world or a resource pack menu
 
-Normally a resource pack has to be enabled by the player and a datapack has to be selected when a world is created (or added later through "Edit Data Packs"). MCPSkins sidesteps both: it scans `mcpskins` itself and registers whatever it finds as forced-active packs, on the client for the `assets/` side and on the server for the `data/` side, the same mechanism that already makes a mod's own bundled data always active without you doing anything. That's also why it applies to worlds that already exist, there's no separate "enable this datapack" step to forget.
+Normally a resource pack has to be enabled by the player and a datapack has to be selected when a world is created (or added later through "Edit Data Packs"). MCPSkins sidesteps both: it scans `mcpskins` itself, server-side, and registers whatever it finds as a forced-active datapack for the `data/` half, the same mechanism that already makes a mod's own bundled data always active without you doing anything. That's also why it applies to worlds that already exist, there's no separate "enable this datapack" step to forget.
+
+### Skin packs don't live on the client anymore
+
+The `assets/` half used to be scanned the same way, as a forced-active resource pack, which meant every client needed its own copy of the pack's actual textures and models sitting on disk to render anything. That's no longer true. `assets/` is scanned server-side too, but instead of being handed to clients as a pack, it's read as plain files and served over the network: the first time a client actually needs a specific file (a specific skin's texture, icon, HUD art, or geo-model, and only once it's actually about to render one), it asks the server for that one file by path, the server reads it, and sends it down in a few compressed chunks. The client keeps what it's fetched in memory for the rest of the session so it isn't asking twice for the same file, and forgets everything on disconnect or a resource reload.
+
+Two things fall out of that worth knowing if you're debugging something odd: nothing is pushed to a client up front at login, so joining a server isn't slower because it has a huge skin catalog, only what actually gets looked at ever gets sent. And because the fetch happens lazily, the very first time a given player sees a given skin there can be a frame or two where the base weapon shows before the network round-trip finishes, this is expected and not a bug, it resolves itself essentially instantly on any normal connection.
+
+This is also why a full geo-model swap works slightly differently under the hood than it used to: TACZ's own asset pipeline never sees these files at all now, since there's no resource pack for it to scan. MCPSkins reads the geo-model JSON off the server, sends the bytes to the client, and hands the parsed result directly to TACZ's own internal model registry, the same registry TACZ's pipeline would have populated itself if the file had been a real resource pack entry. From TACZ's point of view the model is just there, it has no idea it didn't come from a pack.
 
 ### The core trick: a second, independent "what skin is this" value
 
