@@ -115,7 +115,7 @@ If you're combining multiple community skin packs for the same weapon, merge the
 
 ## Adding the art
 
-Everything above only makes a skin exist as data, nothing looks different in-game until you add the files below. Everything here is read live from whatever's currently loaded, nothing is baked in, so you can add or swap art just by editing the pack, no Java involved.
+Everything above only makes a skin exist as data, nothing looks different in-game until you add the files below. Everything here is read live off the server and streamed to a client the moment it would actually see it, nothing is baked in, so you can add or swap art just by editing the pack and running `/reload`, no Java involved, and no need to hand the pack to anyone.
 
 ### The texture
 
