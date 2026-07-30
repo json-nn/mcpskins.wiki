@@ -37,7 +37,7 @@ For base model `create_armorer:gun/cannon_40mm_salamander_geo` and skin id `cann
 assets/create_armorer/geo_models/gun/cannon_40mm_salamander_geo__skin_cannon_40mm_salamander_galaxy.json
 ```
 
-Note this lives under the **gun pack's own namespace** (`create_armorer` here), not `mcpskins`, unlike the texture files on the previous page. Geometry has to sit alongside the original model for TACZ's own asset pipeline to find and parse it.
+Note this lives under the **gun pack's own namespace** (`create_armorer` here), not `mcpskins`, unlike the texture files on the previous page. Geometry has to sit at exactly this path, mirroring the base model's own location, so MCPSkins can find it on the server and hand it to TACZ's own model parser under the hood.
 
 **The one hard requirement: matching bone names**
 
