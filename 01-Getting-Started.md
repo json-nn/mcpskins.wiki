@@ -1,44 +1,69 @@
-# Configuration
+# Getting Started
 
-MCPSkins splits its settings into two separate config files, following NeoForge's usual client/server split, and the distinction matters more than usual here, because it controls trust, not just preference.
+## Requirements
 
-- **Client config** (`mcpskins-client.toml`, one per install): purely local UI preferences, button position, toast behavior, carousel sizing. Never synced, never trusted by the server, changing it can't give you or anyone else anything they shouldn't have. Editable in-game via the mod's entry in the mods list ("Config" button), which opens a full settings screen, including a drag-to-place picker for the refit button's position, so hand-editing the TOML is entirely optional.
-- **Server config** (per-world, under `world/serverconfig/`): the authoritative rules, fusion cost, permission levels, whether locked skins can even be previewed. This is what actually gates what players can do, the client config can't override any of it.
+- **Minecraft 1.21.1**, **NeoForge**.
+- **[TACZ-1.21.1](https://github.com/MUKSC/TACZ-1.21.1)**, the community NeoForge fork/port of TACZ that MCPSkins is built against. This is *not* the same as any official Fabric/Forge build of TACZ; MCPSkins reaches into this fork's internals via reflection (more on that in [Troubleshooting & Internals](07-Troubleshooting-and-Internals)), so results on a different TACZ build aren't guaranteed.
+- At least one TACZ gun pack that adds the weapons you want to skin. MCPSkins doesn't add any guns itself, it re-skins whatever `tacz:modern_kinetic_gun` items already exist in your world.
 
-## Client settings
+## Installing
 
-| Setting | Default | What it does |
-|---|---|---|
-| `refit_toggle_button.enabled` | `true` | Show/hide the skin-mode toggle button on TACZ's refit screen entirely. |
-| `refit_toggle_button.anchor` | `TOP_RIGHT` | Which screen corner the offsets below are measured from (`TOP_LEFT` / `TOP_RIGHT` / `BOTTOM_LEFT` / `BOTTOM_RIGHT`). |
-| `refit_toggle_button.offsetX` / `offsetY` | `120` / `10` | Pixel offset from the chosen corner. The defaults tuck the button just to the left of TACZ's own attachment row. |
-| `refit_toggle_button.size` | `18` | Button size in pixels (12–32). |
-| `refit_toggle_button.showTooltip` | `true` | Show the hover label under the button. |
-| `toast.enabled` | `true` | Show a small confirmation toast when a skin is actually applied (not on a locked-skin preview). |
-| `toast.durationMs` | `2200` | How long the toast stays visible, in milliseconds (500–10000). |
-| `carousel.height` | `96` | Height in pixels of the refit-screen skin carousel panel. |
-| `carousel.slotSize` | `44` | Base size in pixels of one carousel slot. |
-| `carousel.slotSpacing` | `60` | Horizontal spacing between carousel slots. |
+Drop the mod jar in `mods/` next to TACZ and its gun pack(s), same as any other NeoForge mod. There's nothing to configure to get it running, it works with zero setup, showing zero skins, until you add some.
 
-> **Tip.** Rather than hand-typing pixel offsets, use the in-game "Reposition" button in the mod's config screen, it opens a live picker where you drag the button to where you want it, and it writes the anchor/offset values for you.
+## The `mcpskins` folder
 
-## Server settings
+The first time you launch with the mod installed on whatever's actually running the world, a dedicated server, or your own game if you're hosting, a folder named `mcpskins` appears right next to `mods`, `saves` and `resourcepacks`. This is where skin packs live, and it's the only place they need to live.
 
-These live in the world's server config and apply to everyone on that server, regardless of any individual's client settings.
+Drop a plain folder or a `.zip` file straight into `mcpskins`, and it's loaded automatically, no need to open a Resource Packs menu, no need to already have a world created, nothing to enable by hand. Each folder or zip inside `mcpskins` is treated as one independent skin pack, and you can have as many as you like sitting there side by side.
 
-| Setting | Default | What it does |
-|---|---|---|
-| `fusion.enabled` | `true` | Master switch for the [shift-right-click fuse mechanic](04-Commands-and-Unlocking#fusing-turning-duplicates-into-something-better). Set `false` to disable it entirely. |
-| `fusion.cost` | `3` | How many same-rarity unlock items are consumed per fuse roll (2–10). |
-| `access.allowLockedSkinPreview` | `true` | Whether the refit-screen carousel and Armory allow the client-only visual preview of a skin the player doesn't own. Turning this off means players can only browse locked skins' names/rarity/description, without the "try it on" preview. |
-| `access.equipBypassPermissionLevel` | `2` | Minimum permission level that can equip any skin regardless of ownership, useful for staff/testers who want to try skins without running unlock commands on themselves first. |
-| `access.adminCommandPermissionLevel` | `4` | Minimum permission level required to use any `/mcpskins give`/`/mcpskins take` subcommand (2–4). |
+If a pack you just added doesn't show up, `/reload` (or restarting the world) picks up everything at once, the skin registration and the art both, since both live in the same place now. Nothing extra is needed on the client side.
 
-> **Note.** Both permission-level settings gate behavior, not visibility, a player below `equipBypassPermissionLevel` can still see and preview every skin (subject to `allowLockedSkinPreview`), they just can't make an unowned equip stick.
+> **A skin pack is a server-side thing.** Only the machine actually hosting the world needs a `mcpskins` folder: a dedicated server, or your own PC if you're playing singleplayer or hosting a LAN game (singleplayer counts, since it's quietly running its own server underneath). A player just connecting to your server never needs a copy of anything, art streams to their client automatically the moment they'd actually see it in-game, and there's no folder to hand out or keep in sync. See [Troubleshooting & Internals](07-Troubleshooting-and-Internals#skin-packs-dont-live-on-the-client-anymore) if you want the mechanics of how that streaming works.
 
-## Where the files actually live
+## What a skin pack is made of
 
-- Client: the usual per-instance NeoForge client config location, and it loads early enough that the mods-list "Config" screen can open before a world is even loaded, settings there always apply to your next screen open.
-- Server: `world/serverconfig/`, meaning it's per-world, not global to the server jar. If you run multiple worlds/servers off the same install, each needs its own server config edited (or copied) separately.
+A skin pack is just a folder or zip containing an `assets/` folder, a `data/` folder, or both, laid out exactly like a normal resource pack and datapack would be, just merged together under one root instead of split into two separate installs. No `pack.mcmeta` needed, MCPSkins supplies that itself.
 
-Next: if something isn't behaving the way this wiki says it should, or you're curious what's actually happening under the hood, [Troubleshooting & Internals](07-Troubleshooting-and-Internals).
+Building a skin normally involves two pieces:
+
+1. **A registration entry**, a small JSON file under `data/` that defines the skin: its ID, display name, color, and some optional metadata (rarity, collection, description, a "NEW" badge). Covered in [Making a Skin Pack](02-Making-a-Skin-Pack).
+2. **A texture file**, the actual re-painted `.png` for the weapon, under `assets/`. Without this, a registered skin exists (players can own it, see it in menus) but visually looks identical to the base weapon.
+
+Both are covered together on the next page, since in practice you build them as one pack. Past the basics there's a whole extra layer of optional stuff: a custom inventory icon, a full 3D model swap, a custom HUD icon, a different look at a distance. That's its own page for once you're ready to go further: [Advanced Rendering Overrides](03-Advanced-Rendering-Overrides).
+
+## A minimal working example
+
+Before diving into the full schema, here's the smallest possible skin, front to back, so you have something to compare against later. This whole folder would sit directly inside `mcpskins/`:
+
+```
+mcpskins/
+└── my_first_pack/
+    ├── data/
+    │   └── mypack/
+    │       └── skins/
+    │           └── m4a1.json          <- registers the skin(s) for tacz:m4a1
+    └── assets/
+        └── mcpskins/
+            └── textures/
+                └── skins/
+                    └── tacz/
+                        └── m4a1/
+                            └── m4a1_cobra.png   <- the re-texture itself
+```
+
+`data/mypack/skins/m4a1.json`:
+
+```json
+{
+  "base_gun": "tacz:m4a1",
+  "skins": [
+    {
+      "id": "m4a1_cobra",
+      "name": "Cobra",
+      "label_color": "0xFF5533"
+    }
+  ]
+}
+```
+
+That's a complete, working skin. Once loaded, `m4a1_cobra` shows up as an ownable skin for `tacz:m4a1`, and once a player owns and equips it, their M4A1 renders with `m4a1_cobra.png` instead of the stock texture. The next page goes through every field and file location in detail.
