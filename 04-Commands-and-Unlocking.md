@@ -35,15 +35,21 @@ Hovering over an unused item in an inventory shows which skin it unlocks (or a w
 
 ### Fusing: turning duplicates into something better
 
-Shift + right-click on an unlock item instead fuses it: it scans the player's entire inventory (not just the item in hand) for unlock items whose target skin is the same rarity tier as the one in hand, consumes a configurable number of them (default **3**, see [Configuration](06-Configuration)), and grants back one random unlock item of the next rarity tier up (`COMMON → UNCOMMON → RARE → EPIC → LEGENDARY`).
+Shift + right-click on an unlock item instead fuses it: it scans the player's entire inventory (not just the item in hand) for unlock items whose target skin sits in the same rarity tier as the one in hand, consumes a number of them, and grants back one unlock item from a higher tier.
+
+Out of the box that's the familiar `common` to `uncommon` to `rare` to `epic` to `legendary` ladder, costing 3 items a step. Both of those are adjustable. The chain follows whatever rarity tiers are loaded, in the order their definitions give them, and a pack can add tiers, reroute the chain, or change the cost per tier. See [Custom rarities](02-Making-a-Skin-Pack#custom-rarities) if you're building a pack. The rest of this section describes the behavior that holds either way.
 
 A few behaviors worth knowing:
 
-- The reward is rolled preferring a skin the player doesn't already own, only once every skin of the target rarity is already owned does it start rolling duplicates.
-- `LEGENDARY` is a dead end, trying to fuse a legendary-tier item tells the player there's nowhere higher to go, and nothing is consumed.
-- If no skin exists yet at the next rarity tier at all (e.g. you haven't registered any `EPIC` skins), the same "nothing to fuse into" message is shown and nothing is consumed.
+- The reward is rolled preferring a skin the player doesn't already own, only once every skin of the target tier is already owned does it start rolling duplicates.
+- Within a tier, skins can be weighted so some come up more often than others. By default they're all equally likely.
+- The top of the ladder is a dead end. Fusing an item that has nowhere higher to go tells the player so, and nothing is consumed.
+- A tier can also be marked as not fusable at all, in which case items of that tier can't be fused and nothing fuses into it either.
+- If a tier the fuse could land on has no skins registered yet, it's skipped rather than wasting the player's items. Only when there's nowhere left to land does the fuse fail with a "nothing to fuse into" message, and nothing is consumed then either.
 - Creative-mode players with instant-build don't need to actually hold the items, the inventory-scan/consumption step is skipped entirely for them, so it's a fast way to preview higher-rarity skins while building a pack, without needing a real inventory full of duplicates.
 - The whole feature can be turned off server-wide (`fusion.enabled`, see [Configuration](06-Configuration)).
+
+The unlock item's own tooltip always tells you the current cost and the most likely outcome for that specific item, so players don't need to know how the pack was configured.
 
 ## The client-side Armory command
 
