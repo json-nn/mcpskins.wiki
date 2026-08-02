@@ -54,9 +54,23 @@ Work through this in order:
 
 Unlike the main model, a broken LOD model doesn't need matching bone names and won't log a skeleton warning, it just quietly fails to build, and the base weapon's full-detail model gets used at every distance instead. So if you see no warning at all and it's still not applying, points 1 or 2 above are the likely cause.
 
+### My custom rarity isn't showing up, or a skin using it looks wrong
+
+The rarity system fails soft in the same way the art does, so the symptom depends on which half went wrong.
+
+1. **The skin sorts and colors as the lowest tier.** That means the rarity ID it asks for isn't defined anywhere. Look for `Skin references undefined rarity` in the log, it names the exact ID it couldn't find, which is usually enough to spot the typo. Check the skin's `rarity` value against the rarity file's name, remembering that the file name is the ID.
+2. **The rarity file isn't being read at all.** Check for `Loaded N skin rarity tier(s).` in the log. `N` counts the built-in five plus whatever your packs added, so if it's still 5, nothing was picked up. Confirm the files sit under `data/<namespace>/skin_rarities/` and that you've run `/reload` since adding them.
+3. **A file is there but produced an error.** `Failed to parse skin rarity <file>` means that one file has a JSON or type problem and was skipped. Everything else still loaded.
+4. **Two packs define the same rarity.** `Duplicate skin rarity id` means both shipped a file with the same name and only the last one loaded survived. Rename one, or accept whichever you meant to win.
+5. **A fuse target points nowhere.** `fuses into unknown rarity` means a `fuses_into` entry names a tier that doesn't exist. That one target is dropped and the rest of the definition still works, so a tier with a single bad target ends up behaving like it has none at all, falling back to the next tier by order.
+
+Worth knowing about the fallback in point 1: a skin with an undefined rarity displays as the lowest tier, but it does **not** join that tier's fuse pool. It stays in its own group, keyed on the ID it actually asked for. That's intentional, since silently folding a typo'd skin into `common` would quietly make it a fuse reward you never intended to offer. So a skin that displays as Common but never turns up from fusing Commons is a good sign you have a typo rather than a fusing bug.
+
 ### Fuse isn't working / the button or toggle isn't showing
 
 Check [Configuration](06-Configuration), `fusion.enabled` and `refit_toggle_button.enabled` both do exactly what they say, and both default to on, so if either's off it was turned off on purpose somewhere.
+
+If fusing works for some tiers but not others, that's a pack-level setting rather than a server one. A rarity can be marked as not fusable, which takes it out of the chain in both directions, and the top of the ladder is always a dead end by definition. The unlock item's tooltip says which of those applies to the item you're holding.
 
 ### Can I skin a weapon from a gun pack that isn't the "main" one?
 
@@ -77,6 +91,14 @@ The `assets/` half used to be scanned the same way, as a forced-active resource 
 Two things fall out of that worth knowing if you're debugging something odd: nothing is pushed to a client up front at login, so joining a server isn't slower because it has a huge skin catalog, only what actually gets looked at ever gets sent. And because the fetch happens lazily, the very first time a given player sees a given skin there can be a frame or two where the base weapon shows before the network round-trip finishes, this is expected and not a bug, it resolves itself essentially instantly on any normal connection.
 
 This is also why a full geo-model swap works slightly differently under the hood than it used to: TACZ's own asset pipeline never sees these files at all now, since there's no resource pack for it to scan. MCPSkins reads the geo-model JSON off the server, sends the bytes to the client, and hands the parsed result directly to TACZ's own internal model registry, the same registry TACZ's pipeline would have populated itself if the file had been a real resource pack entry. From TACZ's point of view the model is just there, it has no idea it didn't come from a pack.
+
+### Rarities are data, and they travel with the skins
+
+Rarity tiers aren't an enum baked into the mod. The five familiar ones are registered in code so that a server with no rarity files at all still works and every existing skin pack still loads, but they hold no special status beyond that: a pack can replace any of them by shipping a file with the same name, and add as many more as it likes.
+
+Because a client needs to know a tier's name, color and position to draw the Armory correctly, the whole rarity table is sent to each client alongside the skin registry, in the same packet rather than a separate one. That ordering is deliberate. Skins reference their tier by ID, so splitting the two would open a window where a client held skins whose tiers it couldn't resolve yet.
+
+This is also why rarity names are plain strings rather than translation keys by default. Skin packs are server-side, so a pack author has no way to put a lang file on anyone's client, and a name that only exists in the pack has to be able to travel in the data itself.
 
 ### The core trick: a second, independent "what skin is this" value
 
