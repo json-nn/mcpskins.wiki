@@ -29,12 +29,14 @@ These live in the world's server config and apply to everyone on that server, re
 | Setting | Default | What it does |
 |---|---|---|
 | `fusion.enabled` | `true` | Master switch for the [shift-right-click fuse mechanic](04-Commands-and-Unlocking#fusing-turning-duplicates-into-something-better). Set `false` to disable it entirely. |
-| `fusion.cost` | `3` | How many same-rarity unlock items are consumed per fuse roll (2–10). |
+| `fusion.cost` | `3` | How many same-rarity unlock items are consumed per fuse roll (2–10). This is the fallback, not the last word: an individual rarity tier can set its own cost, and where it does, that wins. See [Custom rarities](02-Making-a-Skin-Pack#custom-rarities). |
 | `access.allowLockedSkinPreview` | `true` | Whether the refit-screen carousel and Armory allow the client-only visual preview of a skin the player doesn't own. Turning this off means players can only browse locked skins' names/rarity/description, without the "try it on" preview. |
 | `access.equipBypassPermissionLevel` | `2` | Minimum permission level that can equip any skin regardless of ownership, useful for staff/testers who want to try skins without running unlock commands on themselves first. |
 | `access.adminCommandPermissionLevel` | `4` | Minimum permission level required to use any `/mcpskins give`/`/mcpskins take` subcommand (2–4). |
 
 > **Note.** Both permission-level settings gate behavior, not visibility, a player below `equipBypassPermissionLevel` can still see and preview every skin (subject to `allowLockedSkinPreview`), they just can't make an unowned equip stick.
+
+> **Where the fuse ladder lives.** Everything about fusing other than the two settings above is defined by the skin packs themselves, not by config: which tiers exist, what order they sit in, what fuses into what, and per-tier costs. That's deliberate, since a pack that invents its own rarities needs the progression to travel with it rather than needing a matching config edit on every server that installs it. The two settings here stay the server owner's, a master off switch and a default cost for any tier that doesn't state one.
 
 ## Where the files actually live
 
