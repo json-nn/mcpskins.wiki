@@ -10,8 +10,10 @@ Building a skin has two parts: registering it in a JSON file (so it exists as da
 my_pack/
 ├── data/
 │   └── <any_namespace>/
-│       └── skins/
-│           └── <any_file_name>.json
+│       ├── skins/
+│       │   └── <any_file_name>.json
+│       └── skin_rarities/            (optional, see "Custom rarities" below)
+│           └── <rarity_id>.json
 └── assets/
     └── mcpskins/
         └── textures/
@@ -47,7 +49,7 @@ MCPSkins loads every JSON file under any `data/*/skins/` folder, from every acti
       "id": "m4a1_cobra",
       "name": "Cobra",
       "label_color": "0xFF5533",
-      "rarity": "RARE",
+      "rarity": "rare",
       "collection": "Snake Pack",
       "description": "Strike fast, strike quiet.",
       "is_new": true
@@ -70,10 +72,11 @@ MCPSkins loads every JSON file under any `data/*/skins/` folder, from every acti
 | `id` | yes | string | n/a | The skin's unique ID. See "About IDs" below, this is the single most important field to get right. |
 | `name` | yes | string | n/a | Display name shown in menus and chat. Plain text, not a translation key, see the note below. |
 | `label_color` | yes | string | n/a | A hex color, e.g. `"0xFF5533"` or `"#FF5533"`. This is the single source of truth for the skin's accent/tint color wherever the mod shows one (menus, chat, the unlock item's icon tint). |
-| `rarity` | no | string | `"COMMON"` | One of `COMMON`, `UNCOMMON`, `RARE`, `EPIC`, `LEGENDARY`. Purely cosmetic/organizational, used for filtering, sorting, the accent color in the Armory screen, and as the tier system for the [fusion mechanic](04-Commands-and-Unlocking). Unrecognized or blank values fall back to `COMMON`. |
+| `rarity` | no | string | `"common"` | The ID of a rarity tier. Five are built in: `common`, `uncommon`, `rare`, `epic`, `legendary`. You can also define your own, see [Custom rarities](#custom-rarities). Matching ignores case, so an older pack that wrote `"RARE"` keeps working unchanged. Rarity drives filtering and sorting in the Armory, the accent color shown beside a skin's name, and which tier the [fusion mechanic](04-Commands-and-Unlocking) treats the skin as. An ID nothing defines falls back to the lowest tier and logs a warning naming the ID, so a typo costs the skin its sorting position rather than its existence. |
 | `collection` | no | string | `""` (none) | A free-text collection/set name, used to group related skins together in the Armory UI. |
 | `description` | no | string | `""` (none) | Short flavor text shown in the Armory's detail panel. |
 | `is_new` | no | boolean | `false` | Shows a "NEW" badge on the skin in the Armory grid. There's no automatic expiry, turn it off yourself once a skin isn't new anymore. |
+| `weight` | no | integer | `1` | How likely this skin is to be the one handed out when a fuse lands on its tier, measured against its tier-mates. Higher means more common. Leave it off everywhere and every skin in a tier is equally likely. See [Custom rarities](#custom-rarities) for how to use it to make a chase skin genuinely rare. |
 
 > `name` and `description` are literal strings baked straight into the skin data, not translation keys. You won't find `m4a1_cobra` in any `en_us.json`, and you don't need to add one. That keeps skin packs simple, but it also means names/descriptions aren't automatically translated per client language. If you need localization, you'll have to ship a separate file per language yourself.
 
@@ -97,11 +100,11 @@ e.g. `m4a1_cobra`, `ak74_golden`, `deagle_neon`.
 
 ### The automatic "Default" skin
 
-You never need to (and shouldn't) manually register a "no skin"/stock entry. MCPSkins adds one automatically for every `base_gun` it sees, named `Default`, with ID `default:<base_gun>` (e.g. `default:tacz:m4a1`), white color, `COMMON` rarity, and it's always considered owned by every player. This is also the value the mod treats internally as "no skin applied", you'll see `default:` prefixes referenced elsewhere in this wiki for that reason.
+You never need to (and shouldn't) manually register a "no skin"/stock entry. MCPSkins adds one automatically for every `base_gun` it sees, named `Default`, with ID `default:<base_gun>` (e.g. `default:tacz:m4a1`), white color, `common` rarity, and it's always considered owned by every player. This is also the value the mod treats internally as "no skin applied", you'll see `default:` prefixes referenced elsewhere in this wiki for that reason.
 
 ### Optional fields are safe to omit
 
-If you're maintaining an older skin pack, you don't need to backfill `rarity`, `collection`, `description` or `is_new`. A file with only `id`, `name` and `label_color` per skin loads exactly as before, with the optional fields defaulting as documented above.
+If you're maintaining an older skin pack, you don't need to backfill `rarity`, `collection`, `description`, `is_new` or `weight`. A file with only `id`, `name` and `label_color` per skin loads exactly as before, with the optional fields defaulting as documented above.
 
 ### One file per weapon
 
@@ -187,7 +190,7 @@ golden_ak_pack/
       "id": "ak74_golden",
       "name": "Golden Eagle",
       "label_color": "0xFFD700",
-      "rarity": "LEGENDARY",
+      "rarity": "legendary",
       "collection": "Battlefield",
       "description": "For the ones who never miss.",
       "is_new": true
@@ -198,11 +201,119 @@ golden_ak_pack/
 
 `golden_ak_pack` itself, folder or zipped, is what goes straight into `mcpskins/`.
 
+## Custom rarities
+
+The five built-in tiers are a starting point, not a limit. A pack can add its own tiers, recolor or rename the existing ones, and reshape what fuses into what.
+
+You don't have to touch any of this. Skip the whole section and the built-ins behave exactly as they always have.
+
+### File location
+
+```
+data/<any_namespace>/skin_rarities/<rarity_id>.json
+```
+
+The file name is the rarity's ID, which is what a skin's `rarity` field points at. Name a file `mythic.json` and skins can ask for `"rarity": "mythic"`. Name it `legendary.json` and you replace the built-in `legendary` outright, rather than adding a second tier alongside it.
+
+IDs are global, the same way skin IDs are. If two packs both ship a `mythic.json`, whichever loads last wins and the other is logged as a duplicate.
+
+### Schema
+
+```json
+{
+  "name": "Mythic",
+  "color": "#FF4FD8",
+  "order": 500,
+  "fusable": true,
+  "fuse_cost": 5,
+  "fuses_into": "eternal"
+}
+```
+
+| Field | Required | Type | Default | Description |
+|---|---|---|---|---|
+| `name` | no | string | the file name | Display name, shown as written. No lang file needed, see the note below. |
+| `translation_key` | no | string | none | A translation key to use instead of `name`. Only worth setting if you're also shipping a client resource pack with the translations in it. |
+| `color` | no | string | white | Accent color, e.g. `"#FF4FD8"` or `"0xFF4FD8"`. Used wherever the mod prints the rarity's name. |
+| `order` | no | integer | `0` | Position on the ladder. Sorting in the Armory and the default fuse chain both read this. |
+| `fusable` | no | boolean | `true` | `false` takes the tier out of fusing completely, in both directions. Nothing fuses into it and nothing fuses out of it. |
+| `fuse_cost` | no | integer | the server config's `fusion.cost` | How many unlock items of this tier one fuse consumes. |
+| `fuses_into` | no | string or array | the next fusable tier by `order` | What this tier fuses into. See below. |
+
+The built-ins sit at orders 0, 100, 200, 300 and 400. The gaps are deliberate, so you can slot a tier between two of them without renumbering anything.
+
+> Rarity names are literal strings carried in the pack data, not translation keys, for the same reason skin names are: skin packs live only on the server, and a pack author has no way to get a lang file onto anyone's client. Setting `name` is enough and it will display correctly for everyone. Overriding a built-in is worth a second thought here, since the shipped tiers do have real translations in English, Russian and Ukrainian. Replacing `legendary.json` without setting `translation_key` swaps those out for whatever literal `name` you wrote.
+
+### Shaping the fuse chain
+
+Leave `fuses_into` off and the tier fuses into the next fusable one by `order`, which is what the built-ins do. That gives you the familiar `common` to `uncommon` to `rare` to `epic` to `legendary` ladder, with any custom tiers inserted wherever their `order` puts them.
+
+Name a single tier to skip ahead, or to point somewhere the ordering wouldn't:
+
+```json
+"fuses_into": "mythic"
+```
+
+Or give several, with weights, when a fuse should be able to land in more than one place:
+
+```json
+"fuses_into": [
+  { "rarity": "epic",      "weight": 85 },
+  { "rarity": "legendary", "weight": 15 }
+]
+```
+
+Weights are relative, not percentages. The example above works out to roughly 85% and 15% because they happen to add up to 100, but `17` and `3` would behave identically.
+
+Two things happen automatically here, so you don't have to defend against them yourself. A target naming a tier that doesn't exist is dropped at load time with a warning. And a target that has no skins registered under it yet is skipped at the moment of fusing, so a weighted spread can never waste a player's items by rolling into an empty tier. Only when every possible target is empty does the fuse fail, and then nothing is consumed.
+
+Loops are allowed. If you want a tier that fuses back down into a lower one as a deliberate sink, nothing stops you.
+
+### Making one skin rarer than its tier-mates
+
+`fuses_into` decides which tier you land in. The `weight` field on individual skins decides which skin you get once you're there.
+
+Weights are relative likelihoods and every skin defaults to `1`, so the way to make one skin rare is to raise everything around it:
+
+```json
+{
+  "base_gun": "tacz:ak74",
+  "skins": [
+    { "id": "ak74_gold",   "name": "Gold",   "label_color": "0xFFD700", "rarity": "legendary", "weight": 20 },
+    { "id": "ak74_silver", "name": "Silver", "label_color": "0xC0C0C0", "rarity": "legendary", "weight": 20 },
+    { "id": "ak74_dragon", "name": "Dragon", "label_color": "0xFF2200", "rarity": "legendary", "weight": 1 }
+  ]
+}
+```
+
+Here Dragon comes up once in every 41 rolls that land on `legendary`, while the other two are equally common. This is the same convention Minecraft's own loot tables use, so if that feels backwards at first, it's the one that will match your instincts everywhere else.
+
+One caveat: fusing prefers skins the player doesn't already own, and only falls back to the full pool once they own everything in the tier. Weights apply within whichever of those two sets is in play, so a player who is one skin short of completing a tier gets that skin next regardless of how low its weight is.
+
+### A worked example
+
+A tier above `legendary`, costing more to reach, that you can't fuse out of:
+
+`data/mypack/skin_rarities/mythic.json`
+
+```json
+{
+  "name": "Mythic",
+  "color": "#FF4FD8",
+  "order": 500,
+  "fuse_cost": 5,
+  "fusable": true
+}
+```
+
+Nothing else is needed. `legendary` now fuses into `mythic` on its own, because `mythic` is the next fusable tier by order, and `mythic` becomes the top of the ladder because nothing sits above it. Players fusing a legendary see the cost of 5 in the item's tooltip.
+
 ## Summary table
 
 | Asset | Required? | Namespace | Path |
 |---|---|---|---|
 | Registration JSON | Yes | any | `data/<namespace>/skins/<file>.json` |
+| Rarity definition | No | any | `data/<namespace>/skin_rarities/<rarity_id>.json` |
 | Texture | Yes, to visually differ from stock | `mcpskins` (or the skin id's own namespace) | `textures/skins/<base_gun, ":"→"/">/<skin_id>.png` |
 | Inventory icon | No | Same as texture | `textures/skins/<base_gun, ":"→"/">/<skin_id>_icon.png` |
 
