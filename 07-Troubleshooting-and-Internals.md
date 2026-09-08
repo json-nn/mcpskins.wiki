@@ -66,6 +66,40 @@ The rarity system fails soft in the same way the art does, so the symptom depend
 
 Worth knowing about the fallback in point 1: a skin with an undefined rarity displays as the lowest tier, but it does **not** join that tier's fuse pool. It stays in its own group, keyed on the ID it actually asked for. That's intentional, since silently folding a typo'd skin into `common` would quietly make it a fuse reward you never intended to offer. So a skin that displays as Common but never turns up from fusing Commons is a good sign you have a typo rather than a fusing bug.
 
+### I added `_n` and `_s` maps and the shader ignores them
+
+In order:
+
+- **Is a shader mod installed?** Normal and specular maps are only fetched when Iris or Oculus is
+  present. Without one, nothing downloads them, by design.
+- **Is resource pack PBR switched on in the shader pack?** This is the usual answer. Most packs
+  default to their own generated PBR. In Complementary, `RP_MODE` has to be `2` or higher;
+  other packs put the same switch under a "Material" or "Resource Pack" settings screen.
+- **Is a shader pack actually loaded**, not just the mod installed?
+- **Check the names.** The map is the texture's full name plus the suffix, so `ak47_cobra.png`
+  pairs with `ak47_cobra_n.png`. The log prints `Companion 'normal' for '<texture>' is readable
+  by the resource manager` once a map has arrived.
+
+### My animated texture shows every frame squashed together, or does not move
+
+The `.png.mcmeta` was not applied, so the whole strip is being drawn as one image. Check:
+
+- **The file name is the texture's name plus `.mcmeta`,** so `ak47_spectrum.png` needs `ak47_spectrum.png.mcmeta` in the same folder. Not `ak47_spectrum.mcmeta`.
+- **It contains an `animation` object.** A file with only `{"texture": {...}}` is valid but animates nothing.
+- **The frames divide the image.** Frames default to square at `min(width, height)`, so a 256x2048 strip gives eight 256x256 frames. If your frames are not square, state `width` and `height` explicitly. A size that does not divide the image logs a line naming the texture and leaves it static.
+- **There are at least two frames.** A single-frame animation is rejected as pointless, with a log line.
+- **Check the log** for either `Animated skin texture '<name>': N frame(s)` (working) or `Animation metadata for '<name>' ...` (rejected, with the reason).
+
+### I added a `skin_lang` file and the text is still in the original language
+
+Work through these in order:
+
+- **The file name is the locale.** Russian is `ru_ru.json`, not `ru.json` or `russian.json`. Use the same code Minecraft shows in its language menu.
+- **The folder is `skin_lang`, under `data/`,** not `lang` and not under `assets/`. Full path: `data/<any_namespace>/skin_lang/ru_ru.json`.
+- **Check the key.** Keys come from ids, so a skin with `"id": "m4a1_cobra"` uses `skin.m4a1_cobra.name`. A collection key is the name lowercased with every non-alphanumeric character turned into `_`, so `"Snake Pack"` is `collection.snake_pack`. A wrong key is silent by design, because a missing translation is normal.
+- **Run `/reload`,** then check the log for a line reading `Loaded skin translations for N locale(s)` and confirm your locale is listed. If it isn't, the file was not found or was not a flat JSON object of strings.
+- **Confirm your client is actually set to that language.** Translations are requested per client for its own locale; an `en_us` client will never see the `ru_ru` table.
+
 ### Fuse isn't working / the button or toggle isn't showing
 
 Check [Configuration](06-Configuration), `fusion.enabled` and `refit_toggle_button.enabled` both do exactly what they say, and both default to on, so if either's off it was turned off on purpose somewhere.
@@ -98,7 +132,53 @@ Rarity tiers aren't an enum baked into the mod. The five familiar ones are regis
 
 Because a client needs to know a tier's name, color and position to draw the Armory correctly, the whole rarity table is sent to each client alongside the skin registry, in the same packet rather than a separate one. That ordering is deliberate. Skins reference their tier by ID, so splitting the two would open a window where a client held skins whose tiers it couldn't resolve yet.
 
-This is also why rarity names are plain strings rather than translation keys by default. Skin packs are server-side, so a pack author has no way to put a lang file on anyone's client, and a name that only exists in the pack has to be able to travel in the data itself.
+This is also why rarity names are plain strings rather than translation keys by default: a name that only exists in the pack has to be able to travel in the data itself. Translating one is a separate path, covered next.
+
+### Textures, their companions, and why a skin texture is a plain SimpleTexture
+
+Everything a skin texture can carry beside the image itself, currently the animation `.mcmeta`
+and the LabPBR `_n` and `_s` maps, is handled as a *companion*: one declaration says what its
+suffix is, whether this client wants it at all, and whether the texture must wait for it.
+Adding another map later is one entry in that list rather than a new path through the pipeline.
+
+Companions are requested in the same breath as the texture, so a full set costs one round trip
+rather than one each, and the texture is held until every blocking companion has settled. That
+matters twice over: registering early would show an animated skin as an un-sliced strip, and it
+would let a shader look for a PBR map that has not arrived yet and cache the miss for the whole
+session. A companion that comes back missing is the ordinary answer and simply lets the texture
+proceed; so does one nobody ever answers, after the usual give-up.
+
+Bytes arrive over the network and are published to a memory-backed client resource pack, which
+is what makes shader PBR possible at all. A shader finds a normal or specular map by appending a
+suffix to a texture's own location and asking the resource manager for it, so a texture that
+exists only as a GL handle is invisible to it. That pack is registered at startup so its
+namespace is known, and answers per call, so content that arrives long after the last reload is
+still served.
+
+The texture is then registered as a plain `SimpleTexture`, and that detail is load-bearing. An
+earlier version used a `DynamicTexture`, which has no location for a shader to work from. A
+`SimpleTexture` subclass was then tried, and measured: Iris stopped requesting the maps
+entirely. Only the exact class works, so animation is driven from the outside, uploading frames
+to the texture's GL id rather than wrapping it. Do not turn it back into a subclass without
+re-checking that a shader still asks for the maps.
+
+### Animated textures, without an atlas
+
+A skin texture is not an atlas sprite, so nothing in the game ticks it and vanilla's animation support never sees it. Even a normal resource pack could not animate one of these, because animation in vanilla is a property of a texture atlas and a model texture never enters one.
+
+So the mod does that part itself, through the companion mechanism described above: the `.png.mcmeta` arrives with the texture, and the texture is held until it has, so an animated skin is registered once at the correct frame size and is never briefly drawn as a raw strip.
+
+For an animated texture the live texture is resized to one frame and the full strip is kept aside in memory. Each client tick the animator writes the current frame and uploads it to that texture's GL id, blending two frames when the pack asked to interpolate. Frames advance off one shared counter rather than per-texture state, so every animated skin on screen stays in step and none of them drift apart after a stall.
+
+### Translations travel per player, not per pack
+
+A skin pack's text (names, descriptions, collections, unlock hints, rarity tiers) is authored in the pack, and a pack never reaches the client, so a `lang/` folder in one would be read by nobody. Translations instead go in `data/<namespace>/skin_lang/<locale>.json` and are loaded server-side like any other datapack file, one table per locale, merged across every pack in a fixed namespace order so the result is identical on every reload.
+
+What reaches a client is one flat table for one language, not the whole set. The client asks for its own locale when it joins and again whenever it changes language, which it notices because a language switch triggers a resource reload; the server also pushes a fresh table on `/reload` so a wording change lands without anyone reconnecting. Nothing survives a disconnect, for the same reason nothing else does: two servers can use the same keys for different text.
+
+Keys are derived from ids rather than declared, which is what lets a pack contain nothing but a language file and still translate skins it does not own. Lookups fall through locale, then `en_us`, then the literal text in the skin file, so a partial translation is a normal state and never logs anything.
+
+Server-sent chat resolves against the language that player's client reported in its settings, so a fuse message matches the Armory rather than falling back to the pack's own wording.
 
 ### The core trick: a second, independent "what skin is this" value
 
