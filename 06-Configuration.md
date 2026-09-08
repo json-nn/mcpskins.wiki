@@ -12,10 +12,10 @@ MCPSkins splits its settings into two separate config files, following NeoForge'
 | `refit_toggle_button.enabled` | `true` | Show/hide the skin-mode toggle button on TACZ's refit screen entirely. |
 | `refit_toggle_button.anchor` | `TOP_RIGHT` | Which screen corner the offsets below are measured from (`TOP_LEFT` / `TOP_RIGHT` / `BOTTOM_LEFT` / `BOTTOM_RIGHT`). |
 | `refit_toggle_button.offsetX` / `offsetY` | `120` / `10` | Pixel offset from the chosen corner. The defaults tuck the button just to the left of TACZ's own attachment row. |
-| `refit_toggle_button.size` | `18` | Button size in pixels (12–32). |
+| `refit_toggle_button.size` | `18` | Button size in pixels (12-32). |
 | `refit_toggle_button.showTooltip` | `true` | Show the hover label under the button. |
 | `toast.enabled` | `true` | Show a small confirmation toast when a skin is actually applied (not on a locked-skin preview). |
-| `toast.durationMs` | `2200` | How long the toast stays visible, in milliseconds (500–10000). |
+| `toast.durationMs` | `2200` | How long the toast stays visible, in milliseconds (500-10000). |
 | `carousel.height` | `96` | Height in pixels of the refit-screen skin carousel panel. |
 | `carousel.slotSize` | `44` | Base size in pixels of one carousel slot. |
 | `carousel.slotSpacing` | `60` | Horizontal spacing between carousel slots. |
@@ -29,10 +29,10 @@ These live in the world's server config and apply to everyone on that server, re
 | Setting | Default | What it does |
 |---|---|---|
 | `fusion.enabled` | `true` | Master switch for the [shift-right-click fuse mechanic](04-Commands-and-Unlocking#fusing-turning-duplicates-into-something-better). Set `false` to disable it entirely. |
-| `fusion.cost` | `3` | How many same-rarity unlock items are consumed per fuse roll (2–10). This is the fallback, not the last word: an individual rarity tier can set its own cost, and where it does, that wins. See [Custom rarities](02-Making-a-Skin-Pack#custom-rarities). |
+| `fusion.cost` | `3` | How many same-rarity unlock items are consumed per fuse roll (2-10). This is the fallback, not the last word: an individual rarity tier can set its own cost, and where it does, that wins. See [Custom rarities](02-Making-a-Skin-Pack#custom-rarities). |
 | `access.allowLockedSkinPreview` | `true` | Whether the refit-screen carousel and Armory allow the client-only visual preview of a skin the player doesn't own. Turning this off means players can only browse locked skins' names/rarity/description, without the "try it on" preview. |
 | `access.equipBypassPermissionLevel` | `2` | Minimum permission level that can equip any skin regardless of ownership, useful for staff/testers who want to try skins without running unlock commands on themselves first. |
-| `access.adminCommandPermissionLevel` | `4` | Minimum permission level required to use any `/mcpskins give`/`/mcpskins take` subcommand (2–4). |
+| `access.adminCommandPermissionLevel` | `4` | Minimum permission level required to use any `/mcpskins give`/`/mcpskins take` subcommand (2-4). |
 
 > **Note.** Both permission-level settings gate behavior, not visibility, a player below `equipBypassPermissionLevel` can still see and preview every skin (subject to `allowLockedSkinPreview`), they just can't make an unowned equip stick.
 
