@@ -12,8 +12,10 @@ my_pack/
 │   └── <any_namespace>/
 │       ├── skins/
 │       │   └── <any_file_name>.json
-│       └── skin_rarities/            (optional, see "Custom rarities" below)
-│           └── <rarity_id>.json
+│       ├── skin_rarities/            (optional, see "Custom rarities" below)
+│       │   └── <rarity_id>.json
+│       └── skin_lang/                (optional, see "Translating a Skin Pack")
+│           └── <locale>.json
 └── assets/
     └── mcpskins/
         └── textures/
@@ -23,7 +25,9 @@ my_pack/
                     └── <skin_id>_icon.png
 ```
 
-This is the layout for a basic skin. [Advanced Rendering Overrides](03-Advanced-Rendering-Overrides) adds a few more optional files on top of this same structure, so it's worth having this one down first.
+This is the layout for a basic skin. [Advanced Rendering Overrides](03-Advanced-Rendering-Overrides) adds a few more optional files on top of this same structure, including a different shape, a HUD icon, and animating any of these textures with a `.png.mcmeta`, so it's worth having this one down first.
+
+Skinning a scope, grip or muzzle instead of a gun uses this same layout with one field changed, see [Attachment Skins](08-Attachment-Skins).
 
 ## Registering a skin
 
@@ -52,6 +56,7 @@ MCPSkins loads every JSON file under any `data/*/skins/` folder, from every acti
       "rarity": "rare",
       "collection": "Snake Pack",
       "description": "Strike fast, strike quiet.",
+      "locked_text": "Fuse three rare skins",
       "is_new": true
     }
   ]
@@ -62,8 +67,10 @@ MCPSkins loads every JSON file under any `data/*/skins/` folder, from every acti
 
 | Field | Required | Type | Description |
 |---|---|---|---|
-| `base_gun` | yes | string | The exact `GunId` of the weapon this file adds skins for, **including its namespace**. This is the same value the gun pack itself registers the weapon under (e.g. `tacz:m4a1`, or `create_armorer:cannon` for a third-party gun pack). Copy it verbatim from the gun pack, don't guess. |
+| `base_gun` | yes* | string | The exact `GunId` of the weapon this file adds skins for, **including its namespace**. This is the same value the gun pack itself registers the weapon under (e.g. `tacz:m4a1`, or `create_armorer:cannon` for a third-party gun pack). Copy it verbatim from the gun pack, don't guess. |
 | `skins` | yes | array | The list of skins for this weapon. Can be empty, but there's not much point in that. |
+
+\* A file names either a `base_gun` or a `base_attachment`, never both. See [Attachment Skins](08-Attachment-Skins).
 
 **Each entry in `skins`**
 
@@ -76,9 +83,11 @@ MCPSkins loads every JSON file under any `data/*/skins/` folder, from every acti
 | `collection` | no | string | `""` (none) | A free-text collection/set name, used to group related skins together in the Armory UI. |
 | `description` | no | string | `""` (none) | Short flavor text shown in the Armory's detail panel. |
 | `is_new` | no | boolean | `false` | Shows a "NEW" badge on the skin in the Armory grid. There's no automatic expiry, turn it off yourself once a skin isn't new anymore. |
+| `locked_text` | no | string | `""` (none) | Free text saying how the skin is earned, e.g. `"250 kills with the AK-47"`. Shown beside the padlock while the skin is locked, on the Armory's detail rows and in the skin's tooltip. It is purely descriptive. Writing it here grants nothing and gates nothing, so treat it as a label for whatever progression you actually run. |
+| `unlocked` | no | boolean | `false` | Gives the skin to every player automatically, so a pack can ship starter skins without anyone running a command. See [Starter skins](#starter-skins) below. |
 | `weight` | no | integer | `1` | How likely this skin is to be the one handed out when a fuse lands on its tier, measured against its tier-mates. Higher means more common. Leave it off everywhere and every skin in a tier is equally likely. See [Custom rarities](#custom-rarities) for how to use it to make a chase skin genuinely rare. |
 
-> `name` and `description` are literal strings baked straight into the skin data, not translation keys. You won't find `m4a1_cobra` in any `en_us.json`, and you don't need to add one. That keeps skin packs simple, but it also means names/descriptions aren't automatically translated per client language. If you need localization, you'll have to ship a separate file per language yourself.
+> `name` and `description` are literal strings, not translation keys, so a skin file on its own needs no language file at all. To show them in another language, add a `skin_lang` file to the pack and MCPSkins derives the keys from the skin's `id`. See [Translating a Skin Pack](09-Translating-a-Skin-Pack).
 
 ### About IDs
 
@@ -104,7 +113,19 @@ You never need to (and shouldn't) manually register a "no skin"/stock entry. MCP
 
 ### Optional fields are safe to omit
 
-If you're maintaining an older skin pack, you don't need to backfill `rarity`, `collection`, `description`, `is_new` or `weight`. A file with only `id`, `name` and `label_color` per skin loads exactly as before, with the optional fields defaulting as documented above.
+If you're maintaining an older skin pack, you don't need to backfill `rarity`, `collection`, `description`, `is_new`, `weight`, `locked_text` or `unlocked`. A file with only `id`, `name` and `label_color` per skin loads exactly as before, with the optional fields defaulting as documented above.
+
+### Starter skins
+
+Set `"unlocked": true` on a skin and every player gets it, with no command and nothing for a server owner to set up:
+
+```json
+{ "id": "m4a1_stock_grey", "name": "Field Grey", "label_color": "0x8A8F94", "unlocked": true }
+```
+
+The grant runs when a player joins and again after every `/reload`, and only writes anything when the player is actually missing the skin. Existing players pick up a newly flagged skin the next time they join or the next time an operator reloads, so you can add one to a live server without asking anyone to relog.
+
+Flipping it back to `false` does not take the skin away again. Once a player owns a skin it is theirs until something removes it, so use `/mcpskins take skin` if you need to undo one.
 
 ### One file per weapon
 
@@ -233,7 +254,7 @@ IDs are global, the same way skin IDs are. If two packs both ship a `mythic.json
 | Field | Required | Type | Default | Description |
 |---|---|---|---|---|
 | `name` | no | string | the file name | Display name, shown as written. No lang file needed, see the note below. |
-| `translation_key` | no | string | none | A translation key to use instead of `name`. Only worth setting if you're also shipping a client resource pack with the translations in it. |
+| `translation_key` | no | string | none | A translation key to use instead of `name`, resolved against the client's real language files. Only useful if you also ship a client resource pack containing the key. For translating a tier from inside the skin pack itself, which needs nothing on the client, use `skin_lang` instead: see [Translating a Skin Pack](09-Translating-a-Skin-Pack). |
 | `color` | no | string | white | Accent color, e.g. `"#FF4FD8"` or `"0xFF4FD8"`. Used wherever the mod prints the rarity's name. |
 | `order` | no | integer | `0` | Position on the ladder. Sorting in the Armory and the default fuse chain both read this. |
 | `fusable` | no | boolean | `true` | `false` takes the tier out of fusing completely, in both directions. Nothing fuses into it and nothing fuses out of it. |
@@ -242,7 +263,7 @@ IDs are global, the same way skin IDs are. If two packs both ship a `mythic.json
 
 The built-ins sit at orders 0, 100, 200, 300 and 400. The gaps are deliberate, so you can slot a tier between two of them without renumbering anything.
 
-> Rarity names are literal strings carried in the pack data, not translation keys, for the same reason skin names are: skin packs live only on the server, and a pack author has no way to get a lang file onto anyone's client. Setting `name` is enough and it will display correctly for everyone. Overriding a built-in is worth a second thought here, since the shipped tiers do have real translations in English, Russian and Ukrainian. Replacing `legendary.json` without setting `translation_key` swaps those out for whatever literal `name` you wrote.
+> `name` is a literal string carried in the pack data, so setting it is enough and it displays correctly for everyone. To show that tier in other languages, add a `skin_lang` file to the pack with a `rarity.<id>` entry, which needs nothing installed on the client: see [Translating a Skin Pack](09-Translating-a-Skin-Pack). Overriding a built-in is still worth a second thought, since the shipped tiers already have translations in English, Russian and Ukrainian. Replacing `legendary.json` swaps those out for whatever literal `name` you wrote, so translate the replacement yourself if your players are not all on one language.
 
 ### Shaping the fuse chain
 
@@ -314,8 +335,8 @@ Nothing else is needed. `legendary` now fuses into `mythic` on its own, because 
 |---|---|---|---|
 | Registration JSON | Yes | any | `data/<namespace>/skins/<file>.json` |
 | Rarity definition | No | any | `data/<namespace>/skin_rarities/<rarity_id>.json` |
-| Texture | Yes, to visually differ from stock | `mcpskins` (or the skin id's own namespace) | `textures/skins/<base_gun, ":"→"/">/<skin_id>.png` |
-| Inventory icon | No | Same as texture | `textures/skins/<base_gun, ":"→"/">/<skin_id>_icon.png` |
+| Texture | Yes, to visually differ from stock | `mcpskins` (or the skin id's own namespace) | `textures/skins/<base_gun, ":"->"/">/<skin_id>.png` |
+| Inventory icon | No | Same as texture | `textures/skins/<base_gun, ":"->"/">/<skin_id>_icon.png` |
 
 That covers a normal skin from start to finish. If you want to change the weapon's actual shape, its HUD icon, or how it looks at a distance, that's all on the next page: [Advanced Rendering Overrides](03-Advanced-Rendering-Overrides).
 
