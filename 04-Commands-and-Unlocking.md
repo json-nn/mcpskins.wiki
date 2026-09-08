@@ -6,6 +6,12 @@ Registering a skin and giving it art (see [Making a Skin Pack](02-Making-a-Skin-
 
 Every player has a personal, persistent set of unlocked skin IDs. It survives death, and syncs to their client automatically whenever it changes, or whenever they log in, respawn, or change dimension. A skin ID being in that set is the only thing that makes a skin "owned", there's no other requirement. The automatic `default:<base_gun>` entry for every weapon (see the previous page) is always treated as owned by everyone, with no entry needed.
 
+## Starter skins, without a command
+
+A skin pack can mark a skin `"unlocked": true` (see [Making a Skin Pack](02-Making-a-Skin-Pack#starter-skins)) and every player will own it automatically. The grant happens when a player joins and again after each `/reload`, so nobody has to run a command and nothing polls in the background.
+
+This is the only way a skin enters a player's set without an operator or a fuse. Everything below is the manual route.
+
 ## Server commands: `/mcpskins`
 
 These require operator permission (specifically, permission level ≥ the `adminCommandPermissionLevel` setting, default **4**, i.e. full op, configurable, see [Configuration](06-Configuration)).
