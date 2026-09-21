@@ -19,7 +19,7 @@ A search box on the left, then the filter and sort buttons on the right:
 
 ### Arsenal (left)
 
-Every weapon that has at least one registered skin, with a count of how many. Attachments that have skins follow in their own section below the weapons, see [Attachment Skins](08-Attachment-Skins). The selected weapon expands in place to list its skins by name, each with a thin rarity-coloured spine and, if you don't own it yet, a padlock. Hovering a weapon shows its full name and skin count.
+Every weapon that has at least one registered skin, with a count of how many. Attachments that have skins follow in their own section below the weapons, see [Attachment Skins](08-Skinning-Other-Items). The selected weapon expands in place to list its skins by name, each with a thin rarity-coloured spine and, if you don't own it yet, a padlock. Hovering a weapon shows its full name and skin count.
 
 ### Stage (middle)
 
