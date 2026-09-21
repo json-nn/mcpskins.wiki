@@ -18,7 +18,7 @@ Drop a plain folder or a `.zip` file straight into `mcpskins`, and it's loaded a
 
 If a pack you just added doesn't show up, `/reload` (or restarting the world) picks up everything at once, the skin registration and the art both, since both live in the same place now. Nothing extra is needed on the client side.
 
-> **A skin pack is a server-side thing.** Only the machine actually hosting the world needs a `mcpskins` folder: a dedicated server, or your own PC if you're playing singleplayer or hosting a LAN game (singleplayer counts, since it's quietly running its own server underneath). A player just connecting to your server never needs a copy of anything, art streams to their client automatically the moment they'd actually see it in-game, and there's no folder to hand out or keep in sync. See [Troubleshooting & Internals](07-Troubleshooting-and-Internals#skin-packs-dont-live-on-the-client-anymore) if you want the mechanics of how that streaming works.
+> **A skin pack is a server-side thing.** Only the machine actually hosting the world needs a `mcpskins` folder: a dedicated server, or your own PC if you're playing singleplayer or hosting a LAN game (singleplayer counts, since it's quietly running its own server underneath). A player just connecting to your server never needs a copy of anything, art streams to their client automatically the moment they'd actually see it in-game, and there's no folder to hand out or keep in sync. See [Troubleshooting & Internals](07-Troubleshooting-and-Internals#packs-do-not-live-on-the-client) if you want the mechanics of how that streaming works.
 
 ## What a skin pack is made of
 
