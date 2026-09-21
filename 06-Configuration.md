@@ -33,6 +33,7 @@ These live in the world's server config and apply to everyone on that server, re
 | `access.allowLockedSkinPreview` | `true` | Whether the refit-screen carousel and Armory allow the client-only visual preview of a skin the player doesn't own. Turning this off means players can only browse locked skins' names/rarity/description, without the "try it on" preview. |
 | `access.equipBypassPermissionLevel` | `2` | Minimum permission level that can equip any skin regardless of ownership, useful for staff/testers who want to try skins without running unlock commands on themselves first. |
 | `access.adminCommandPermissionLevel` | `4` | Minimum permission level required to use any `/mcpskins give`/`/mcpskins take` subcommand (2-4). |
+| `content.hideUnavailableSkins` | `true` | Whether to hide skins whose base gun or attachment TACZ hasn't loaded. On by default, so a pack that covers guns you don't have contributes nothing rather than showing broken entries. Turn it off while authoring a pack against a gunpack you haven't installed. See [Skins for guns you don't have](09-Scripting-with-KubeJS#skins-for-guns-you-dont-have). |
 
 > **Note.** Both permission-level settings gate behavior, not visibility, a player below `equipBypassPermissionLevel` can still see and preview every skin (subject to `allowLockedSkinPreview`), they just can't make an unowned equip stick.
 
