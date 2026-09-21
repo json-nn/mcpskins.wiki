@@ -1,101 +1,218 @@
-# In-Game UI
+# Advanced Rendering Overrides
 
-There are two separate places a player interacts with skins in-game: MCPSkins' own full-screen **Armory**, and a compact skin carousel embedded directly into TACZ's existing **weapon refit screen**. Both apply skins through the same server-validated path, so ownership rules are enforced identically no matter which one a player uses. Both are also drawn from the same set of textures, so reskinning one reskins the other (see [Reskinning the UI](#reskinning-the-ui) at the bottom).
+[Making a Skin Pack](02-Making-a-Skin-Pack) covers what most skins actually need: a registration entry, a texture, maybe a custom icon. This page is for going further: changing a weapon's actual shape, giving it a custom HUD icon, reskinning the separate low-detail model TACZ shows at a distance, animating any of its textures, or adding normal and specular maps for players running shaders. Everything on this page is optional, and everything fails quietly back to the base weapon's own asset if a file is missing or something doesn't line up. Adding none of it just means a skin behaves exactly as described on the previous page.
 
-## The Armory (full-screen catalog)
+## Full geo-model replacement (advanced)
 
-Open it with the **K** key (default, rebindable in `Controls > Key Categories > MCPSkins`) or by typing `/mcpskins armory`. Unlike the carousel below, this one works even with an empty hand, it's a general browser, not tied to whatever's currently equipped.
+If you want a skin with an actual different shape, not just a different paint job (a different stock, a longer barrel, a molded-on scope), you need a full geometry replacement in addition to a texture swap.
 
-The Armory is a single panel centred over the world, laid out in three columns: browse on the left, look in the middle, decide on the right.
+> This depends on reflecting into TACZ-1.21.1's internal model-loading classes, and quietly falls back to texture-only if it can't find what it needs on your TACZ build. See [Troubleshooting & Internals](07-Troubleshooting-and-Internals) for how to check whether it's active. Don't be surprised if a first attempt just doesn't apply, check the log.
 
-### Header
+**Step 1: find the base weapon's real model location**
 
-A search box on the left, then the filter and sort buttons on the right:
+Every gun pack points a weapon at a model file through its own weapon config (the same config that defines animations, sounds and geometry). You need the exact value of that model reference, MCPSkins reads it directly rather than guessing.
 
-- **Search** filters by skin name or weapon name. While a search is active it goes global across every weapon, not just the selected one, and each matching gun expands so you can see every hit at once.
-- **All / Owned / Locked** is one exclusive group.
-- **Custom model** is a separate toggle you can combine with any of the three above. It shows only skins shipping a full [geo-model replacement](03-Advanced-Rendering-Overrides#full-geo-model-replacement-advanced) rather than a plain re-texture.
-- **Sort** cycles Rarity, A-Z and Newest. Whatever you pick, a weapon's stock "Default" skin always sorts first.
+Two ways to find it:
 
-### Arsenal (left)
+- **Preferred**: open the gun pack's resource pack, find the weapon's display/config JSON, and copy the exact value of its model field verbatim.
+- **Fallback**: load into the game with any one geo-model skin already attempted (even a guess) and check the client log for a line starting with `[MCPSkins][diag] Base weapon's real model ResourceLocation:`. This prints the exact namespace and path MCPSkins read for whichever weapon first triggered the geo-model code path that session, once per session, not on demand, so treat it as a sanity check rather than a per-gun lookup tool.
 
-Every weapon that has at least one registered skin, with a count of how many. Attachments that have skins follow in their own section below the weapons, see [Attachment Skins](08-Attachment-Skins). The selected weapon expands in place to list its skins by name, each with a thin rarity-coloured spine and, if you don't own it yet, a padlock. Hovering a weapon shows its full name and skin count.
+This value comes in what this wiki calls "collapsed form": no `geo_models/` prefix, no `.json` suffix. For example, a weapon from the `create_armorer` gun pack (`base_gun: "create_armorer:cannon_40mm_salamander"`) might report `create_armorer:gun/cannon_40mm_salamander_geo`, shorthand for the file physically at `assets/create_armorer/geo_models/gun/cannon_40mm_salamander_geo.json`, not a literal path itself.
 
-### Stage (middle)
+The namespace part of that value (`create_armorer` here) is the gun pack's own namespace, the same one that mod uses for all of its assets, and in practice it's the same namespace you already used before the `:` in `base_gun`. It has nothing to do with the individual weapon's own name, so don't expect it to change from one weapon to the next inside the same gun pack, every weapon that pack adds will report this same namespace, just with a different path after it. Still, always pull the exact value from step 1 rather than assuming, a gun pack is free to reference a model from a different namespace if it wants to.
 
-The actual weapon item, rendered live with the currently selected skin applied. Drag to rotate, scroll to zoom, and it auto-rotates on its own until you touch it, then stays wherever you leave it. A rarity-tinted pool of light sits under it so it doesn't read as floating. Below the model: the collection name if the skin has one, the skin name, its rarity, and its description.
+**Step 2: name and place your skin's model file**
 
-### Skins (right)
-
-The same skins as visual tiles, two across, each with a rarity-coloured ring and the weapon's icon wearing that skin. Tiles carry a "NEW" badge for `is_new`, a "3D" marker for a custom model, a check for the skin you currently have equipped, and a padlock over anything you don't own.
-
-Under the tiles are up to two detail rows, and then the Equip button. The rows show whatever is most useful for the selected skin: if it's locked and the pack gave it a `locked_text` string, that's shown first, then the collection, then the rarity. A skin with nothing to say there simply gets fewer rows rather than blank ones.
-
-The Equip button reads **Equip**, **Equipped**, or **Locked** with a padlock, and is only active when you own the skin and are holding the matching weapon. If you're not holding it, clicking says so rather than failing silently.
-
-### Narrow windows
-
-The panel is capped in size and picks one of three width tiers. On a small window or a high GUI scale it drops a tier, using shorter filter labels and hiding the description, rather than crushing the three columns into unreadable slivers. It stays usable down to a 320x240 GUI.
-
-The header row is measured rather than assumed, which matters most in languages whose button captions are longer than the English ones. The search field always keeps at least about a third of the row; if the buttons will not fit in what is left, they fall back to their short captions, and only if that still does not fit are they shrunk and their captions trimmed. The search field is also clipped to its own box, so a long translated placeholder can never spill out over the buttons beside it. Nothing in the row can overlap in any language, at any window size or GUI scale.
-
-### Keyboard
-
-Tab switches between the arsenal and the tiles, the arrow keys move within whichever has focus, Enter equips, and Esc closes. Typing goes to the search box first.
-
-## The refit-screen carousel
-
-TACZ's own weapon refit/attachment screen gets a small toggle button overlaid onto it (default: top-right corner, next to TACZ's own attachment row, fully repositionable, see [Configuration](06-Configuration)). Clicking it switches the screen into "skin mode," which shows a horizontal, coverflow-style carousel of the currently held weapon's skins in a tray along the bottom of the screen.
-
-This picker only ever operates on whatever weapon you're currently holding (main hand or offhand), there's no weapon selector here, unlike the Armory. Attachment skins are not listed here for the same reason, use the Armory for those.
-
-- Scroll or click through the carousel to browse. The centred skin's name sits at the top of the tray, its status at the bottom, and a position counter in the corner.
-- Browsing a locked skin previews it instantly and purely visually, your weapon appears to change in your hands right there in the menu, but nothing is sent to the server and nothing about ownership changes. It's a local-only illusion that's undone the moment you close the screen (or immediately reverts if the preview setting is disabled server-side).
-- Clicking an owned skin actually equips it, this does go to the server for validation (see below), and a small confirmation toast appears on-screen once it's applied (configurable duration, can be disabled, see [Configuration](06-Configuration)).
-
-## What "equipping" actually does, under the hood
-
-Whether triggered from the Armory or the refit screen, applying a skin sends a request to the server, which:
-
-1. Confirms the player actually owns that skin ID (or has the configurable "equip bypass" permission, see [Configuration](06-Configuration), useful for admins/testers).
-2. Confirms the skin actually belongs to the weapon in the player's hand (you can't request an AK skin while holding an M4A1, the request is just silently ignored).
-3. Writes the skin ID onto the weapon's own data (again: the weapon's `GunId` never changes, only this separate value).
-4. Adds a small gray lore line to the weapon reading "Skinned by \<PlayerName\>" (with the name in gold), visible in its tooltip. This line is added, replaced, or removed automatically as skins are applied/changed/reverted to stock, you don't need to (and shouldn't) add it by hand in any skin pack.
-
-Because this always round-trips through the server, a locked-skin preview (client-only) and an actual equip (server-validated) are meaningfully different, only the latter is persistent or shows up for other players.
-
-Locked skins stay fully browsable in both UIs (subject to the `allowLockedSkinPreview` setting, on by default, see [Configuration](06-Configuration)). You can look at anything, you just can't equip what you don't own.
-
-## Reskinning the UI
-
-Every panel, tile, button and icon in both UIs is a texture, not a hardcoded colour, so a normal resource pack can repaint the whole thing without touching the mod. The files live at:
+Given the base model's collapsed form `<namespace>:<dir>/<base_file_name>` and your skin's `id`, the model must physically exist at:
 
 ```
-assets/mcpskins/textures/gui/sprites/armory/
+assets/<namespace>/geo_models/<dir>/<base_file_name>__skin_<sanitized_skin_id>.json
 ```
 
-Override any of them by shipping a file at the same path in your pack. The set is:
+`<sanitized_skin_id>` is your skin's `id` with any `:` or `/` replaced by `_` (only relevant if the id has a namespace prefix).
 
-| Sprite | Used for |
-|---|---|
-| `panel` | the Armory panel |
-| `tray` | the carousel tray, with its drop shadow baked into the border |
-| `stage` | the 3D preview backdrop |
-| `inset`, `inset_focus` | the search field, unfocused and focused |
-| `chip`, `chip_on` | filter, sort and Equip buttons, off and on |
-| `tile`, `tile_ring` | skin tiles and their rarity ring |
-| `row` | row highlights in the arsenal list, and the dimming over a locked tile |
-| `glow`, `rule_fade` | the floor pool under the model, and hairline rules |
-| `icon_search`, `icon_lock`, `icon_check` | the small 8x8 icons |
+For base model `create_armorer:gun/cannon_40mm_salamander_geo` and skin id `cannon_40mm_salamander_galaxy`:
 
-The background sprites (`panel`, `tray`, `stage`, `inset`, `tile`, `chip`) are drawn exactly as you paint them. Nothing recolours or darkens them on the way to the screen, so replacing one gives you the result you authored, shadow and all. The only dimming the mod adds itself is the backdrop behind the Armory panel, which is the standard scrim every Minecraft screen draws over the world rather than part of any sprite.
+```
+assets/create_armorer/geo_models/gun/cannon_40mm_salamander_geo__skin_cannon_40mm_salamander_galaxy.json
+```
 
-Two things to know before you repaint them.
+Note this lives under the **gun pack's own namespace** (`create_armorer` here), not `mcpskins`, unlike the texture files on the previous page. Geometry has to sit at exactly this path, mirroring the base model's own location, so MCPSkins can find it on the server and hand it to TACZ's own model parser under the hood.
 
-The panel-shaped sprites are **nine-slice**, described by the `.png.mcmeta` next to each one. Minecraft stretches the corners not at all, the edges along one axis, and **tiles** the middle. It never stretches the middle. So keep all the detail in the border and keep the interior close to flat, or you'll see the pattern repeat across a wide panel. If you change a sprite's pixel size you have to change `width` and `height` in its `.mcmeta` to match.
+**The one hard requirement: matching bone names**
 
-The white sprites (`row`, `tile_ring`, `rule_fade`, `glow` and the icons) are tinted at draw time by the mod, using the rarity colour or a UI accent. Keep them white and put the shape in the alpha channel. Painting a colour into them multiplies with the tint and won't do what you expect.
+MCPSkins doesn't reimplement TACZ's model parser, it asks TACZ's own code to parse your file exactly like it would a real weapon, by building a copy of the base weapon's config with only the model field swapped. That means your file gets parsed with fully accurate engine behavior, but it also means **your replacement model's skeleton (bone names) has to match what the base weapon's animations expect.** If a bone the animation system looks for is missing, the skin fails to build safely, with a warning in the log, and falls back to the base geometry, rather than crashing anything.
 
-If you'd rather start from the originals than from scratch, the generator that produced them ships in the repository at `tools/armory_textures.py`. Editing the colour constants at the top and re-running it regenerates the whole set consistently.
+**Everything else stays the base weapon's**
 
-Next: everything above has a knob to turn, button position, toast duration, fuse cost, permission levels, see [Configuration](06-Configuration).
+Animations, sounds and the base weapon's icon are untouched by a geo-model swap, only the shape changes. Pair it with a texture from [Making a Skin Pack](02-Making-a-Skin-Pack#the-texture) so the new shape is also re-colored, a geo-only skin with no matching texture shows the new shape wearing the old weapon's texture.
+
+The in-game Armory screen (see [In-Game UI](05-In-Game-UI)) marks any skin that loaded a geo-model override with a small badge, with a filter to show only those, handy for double-checking your own work after a `/reload`.
+
+## The HUD icon
+
+TACZ shows a small icon in the bottom right of the screen while you're holding a gun: a plain silhouette of the weapon next to the ammo count. That's a separate image from both the 3D model's texture and the inventory icon, so neither file from the previous page touches it.
+
+**Path**: same folder as the texture, same skin id, with `_hud` appended.
+
+```
+assets/mcpskins/textures/skins/tacz/m4a1/m4a1_cobra_hud.png
+```
+
+Keep the base weapon's aspect ratio (3:1), or it'll look squashed or stretched next to the ammo counter.
+
+Optional. If it's missing, the base weapon's stock HUD icon stays, exactly like a missing `_icon.png` leaves the stock inventory icon.
+
+There's also an "out of ammo" variant, shown in place of the normal HUD icon while the magazine is empty. Same idea, `_hud_empty` instead of `_hud`:
+
+```
+assets/mcpskins/textures/skins/tacz/m4a1/m4a1_cobra_hud_empty.png
+```
+
+Some base weapons don't define one of their own, in which case TACZ just tints the normal HUD icon red once you run dry instead of swapping to a different image. If you don't provide `_hud_empty.png` for your skin either, you get the same behavior: a red tint on your `_hud.png` when the mag is empty.
+
+## Level of detail (LOD)
+
+At a distance, and in third person, TACZ swaps to a separate, lower-detail model and texture for performance. This is a different pair of files from everything covered so far, and one thing is worth knowing up front: not every weapon has one. Whether it does is decided by the gun pack, not by MCPSkins, so if the base weapon never set one up, there's nothing here to override, and adding these files won't do anything.
+
+Every weapon in TACZ's own default gun pack has one, so this is worth doing if you're skinning one of those. A third-party gun pack might not bother.
+
+**Finding out whether it applies, and where the base files live**
+
+Open the gun pack's own display JSON for the weapon (the same file that defines the model, the HUD icon, and the animations) and look for a `"lod"` block:
+
+```json
+"lod": {
+  "model": "tacz:gun/lod/kar98",
+  "texture": "tacz:gun/lod/kar98"
+}
+```
+
+If that block is missing entirely, stop here, this weapon has no LOD to skin. If it's there, `model` and `texture` are your starting points for the two overrides below.
+
+**The texture**
+
+Same idea as the HUD icon: an extra file, this time with `_lod` appended, sitting right next to your main skin texture.
+
+```
+assets/mcpskins/textures/skins/tacz/kar98/kar98_golden_lod.png
+```
+
+Optional, and independent from your main texture. You can reskin the close-up model without touching the LOD, or reskin the LOD without touching the close-up model, whichever makes sense for the skin.
+
+**The model**
+
+For an actual shape change at a distance, not just a different paint job, place a geo-model file next to the base weapon's own LOD model, the exact same naming scheme as the main geo-model override above, just anchored to the LOD path instead of the main one.
+
+Given a base LOD model of `tacz:gun/lod/kar98` and a skin id of `kar98_golden`:
+
+```
+assets/tacz/geo_models/gun/lod/kar98__skin_kar98_golden.json
+```
+
+This lives under the gun pack's own namespace, same as the main geo-model override, not under `mcpskins`.
+
+**One thing that's actually easier here than the main model**
+
+The main geo-model replacement has one hard requirement: the replacement's bone names have to match what the base weapon's animations expect, or it fails to build. The LOD model has no such requirement, it isn't animated the same way, TACZ just needs a valid model and texture pair, nothing about bones. If something's wrong with your LOD model, it simply doesn't get built, and TACZ falls back to rendering the full-detail model at every distance for that skin. You lose the performance benefit, nothing crashes and nothing needs urgent fixing.
+
+**Testing it**
+
+The obvious trap: if you're checking your work by looking at the gun in your own hands, you'll never see the LOD, first-person view never uses it. Step back and look at another player holding it, or drop the weapon on the ground and back away, or ask someone else to check for you.
+
+## Animated textures
+
+Any skin texture can animate, using the same `.png.mcmeta` file a resource pack would use. Put the frames in one image and drop a metadata file next to it:
+
+```
+assets/mcpskins/textures/skins/tacz/ak47/ak47_spectrum.png
+assets/mcpskins/textures/skins/tacz/ak47/ak47_spectrum.png.mcmeta
+```
+
+```json
+{
+  "animation": {
+    "frametime": 2,
+    "interpolate": true
+  }
+}
+```
+
+The frames stack vertically in the `.png`, so an eight frame animation of a 256x256 texture is one 256x2048 image. That is the vanilla layout and vanilla defaults apply: frames are square at `min(width, height)` unless you say otherwise, they play in order, and each holds for `frametime` ticks.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `frametime` | `1` | ticks each frame holds |
+| `interpolate` | `false` | blend between frames instead of cutting |
+| `width`, `height` | square | frame size, needed only for non-square frames |
+| `frames` | all, in order | explicit order, as indices or `{"index": n, "time": t}` |
+
+This works on **every** skin texture: weapons and attachments, the UV texture, the inventory icon, the HUD icon and the LOD texture. Animate the icon and the texture together and the item animates in the inventory and in the world at once.
+
+Nothing about this changes the client-side story. The `.mcmeta` is delivered over the network with the texture it belongs to, so players still install nothing.
+
+**If the frame size does not divide the image, or a frame index is out of range,** the texture is drawn static and one line explains why in the log. The animation is never a hard failure.
+
+**Cost.** A frame change copies one frame into the live texture, so an animation is roughly the price of its frame size, not its whole strip. `interpolate` re-uploads every tick instead of only on a frame change, so use it on small textures (icons, attachment UVs) more freely than on a 512x512 weapon sheet.
+
+## Shader PBR (normal and specular maps)
+
+If your players run a shader mod, a skin can ship LabPBR normal and specular maps and they work
+with nothing installed on the client, exactly like the texture itself.
+
+```
+assets/mcpskins/textures/skins/tacz/ak47/ak47_cobra.png      the skin
+assets/mcpskins/textures/skins/tacz/ak47/ak47_cobra_n.png    normal map
+assets/mcpskins/textures/skins/tacz/ak47/ak47_cobra_s.png    specular map
+```
+
+The naming is the ordinary shader convention: the texture's name plus `_n` or `_s`. That applies
+to every texture a skin can have, so `ak47_cobra_icon_n.png` is the normal map for the icon.
+
+**Channel packing is [LabPBR](https://shaderlabs.org/wiki/LabPBR_Material_Standard)**, the same
+standard resource packs use. Nothing here is MCPSkins-specific, so a map authored for a normal
+resource pack drops straight in:
+
+| Map | R | G | B | A |
+|---|---|---|---|---|
+| `_n` | normal X | normal Y | ambient occlusion | height |
+| `_s` | perceptual smoothness | F0 / metalness | porosity or subsurface scattering | emission |
+
+### What it needs
+
+- **A shader mod on the client** (Iris or Oculus) with a shader pack loaded. Without one these
+  files are never even downloaded, so they cost nothing for players who run no shaders.
+- **Resource pack PBR enabled in the shader pack.** This trips people up: most packs default to
+  their own generated PBR and ignore resource pack maps until you turn it on. In Complementary
+  the setting is `RP_MODE`, and it has to be `2` or higher. Other packs name it differently,
+  usually somewhere under a "Material" or "Resource Pack" settings screen.
+
+If either is missing the skin still renders normally, just without the extra maps.
+
+### Sizes
+
+The maps are ordinary PNGs and go over the same delivery channel as everything else, which caps a
+single file at 16 MB compressed. A 1024x1024 pair is comfortably inside that. They are fetched
+once per skin per session, only for players who can actually use them, and only for skins that
+are actually looked at.
+
+### Animated PBR maps
+
+A PBR map can be an animated strip with its own `.png.mcmeta`, the same as any other texture. Keep
+the frame count and timing identical to the texture it belongs to, or the maps will drift out of
+step with the colours they describe.
+
+## Summary table
+
+| Asset | Required? | Namespace | Path |
+|---|---|---|---|
+| Geo-model | No, only for a full shape change | The gun pack's own namespace | `geo_models/<base model's dir>/<base model file>__skin_<skin_id>.json` |
+| HUD icon | No | Same as texture | `textures/skins/<base_gun, ":"->"/">/<skin_id>_hud.png` |
+| HUD icon, out of ammo | No | Same as texture | `textures/skins/<base_gun, ":"->"/">/<skin_id>_hud_empty.png` |
+| LOD texture | No, and only if the base weapon has an LOD | Same as texture | `textures/skins/<base_gun, ":"->"/">/<skin_id>_lod.png` |
+| LOD model | No, and only if the base weapon has an LOD | The gun pack's own namespace | `geo_models/<base LOD model's dir>/<base LOD model file>__skin_<skin_id>.json` |
+| Animation metadata | No, one per texture you want animated | Same as the texture it names | `<any texture above>.png.mcmeta` |
+| Normal map (shader PBR) | No | Same as the texture it names | `<any texture above>_n.png` |
+| Specular map (shader PBR) | No | Same as the texture it names | `<any texture above>_s.png` |
+
+Next: [Commands & Unlocking](04-Commands-and-Unlocking), getting these skins into players' hands.
