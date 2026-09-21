@@ -27,7 +27,7 @@ my_pack/
 
 This is the layout for a basic skin. [Advanced Rendering Overrides](03-Advanced-Rendering-Overrides) adds a few more optional files on top of this same structure, including a different shape, a HUD icon, and animating any of these textures with a `.png.mcmeta`, so it's worth having this one down first.
 
-Skinning a scope, grip or muzzle instead of a gun uses this same layout with one field changed, see [Attachment Skins](08-Attachment-Skins).
+Skinning a scope, grip or muzzle instead of a gun uses this same layout with one field changed, see [Attachment Skins](08-Skinning-Other-Items).
 
 ## Registering a skin
 
@@ -68,9 +68,11 @@ MCPSkins loads every JSON file under any `data/*/skins/` folder, from every acti
 | Field | Required | Type | Description |
 |---|---|---|---|
 | `base_gun` | yes* | string | The exact `GunId` of the weapon this file adds skins for, **including its namespace**. This is the same value the gun pack itself registers the weapon under (e.g. `tacz:m4a1`, or `create_armorer:cannon` for a third-party gun pack). Copy it verbatim from the gun pack, don't guess. |
+
+> **Other addons.** `base_gun` and `base_attachment` are the TACZ families. Other TACZ addons get their own keys, for example `base_melee` for a LesRaisins knife. A file still names exactly one. See [Skinning Other Addons](08-Skinning-Other-Items).
 | `skins` | yes | array | The list of skins for this weapon. Can be empty, but there's not much point in that. |
 
-\* A file names either a `base_gun` or a `base_attachment`, never both. See [Attachment Skins](08-Attachment-Skins).
+\* A file names either a `base_gun` or a `base_attachment`, never both. See [Attachment Skins](08-Skinning-Other-Items).
 
 **Each entry in `skins`**
 
@@ -87,7 +89,7 @@ MCPSkins loads every JSON file under any `data/*/skins/` folder, from every acti
 | `unlocked` | no | boolean | `false` | Gives the skin to every player automatically, so a pack can ship starter skins without anyone running a command. See [Starter skins](#starter-skins) below. |
 | `weight` | no | integer | `1` | How likely this skin is to be the one handed out when a fuse lands on its tier, measured against its tier-mates. Higher means more common. Leave it off everywhere and every skin in a tier is equally likely. See [Custom rarities](#custom-rarities) for how to use it to make a chase skin genuinely rare. |
 
-> `name` and `description` are literal strings, not translation keys, so a skin file on its own needs no language file at all. To show them in another language, add a `skin_lang` file to the pack and MCPSkins derives the keys from the skin's `id`. See [Translating a Skin Pack](09-Translating-a-Skin-Pack).
+> `name` and `description` are literal strings, not translation keys, so a skin file on its own needs no language file at all. To show them in another language, add a `skin_lang` file to the pack and MCPSkins derives the keys from the skin's `id`. See [Translating a Skin Pack](02-Making-a-Skin-Pack#translating-a-pack).
 
 ### About IDs
 
@@ -254,7 +256,7 @@ IDs are global, the same way skin IDs are. If two packs both ship a `mythic.json
 | Field | Required | Type | Default | Description |
 |---|---|---|---|---|
 | `name` | no | string | the file name | Display name, shown as written. No lang file needed, see the note below. |
-| `translation_key` | no | string | none | A translation key to use instead of `name`, resolved against the client's real language files. Only useful if you also ship a client resource pack containing the key. For translating a tier from inside the skin pack itself, which needs nothing on the client, use `skin_lang` instead: see [Translating a Skin Pack](09-Translating-a-Skin-Pack). |
+| `translation_key` | no | string | none | A translation key to use instead of `name`, resolved against the client's real language files. Only useful if you also ship a client resource pack containing the key. For translating a tier from inside the skin pack itself, which needs nothing on the client, use `skin_lang` instead: see [Translating a Skin Pack](02-Making-a-Skin-Pack#translating-a-pack). |
 | `color` | no | string | white | Accent color, e.g. `"#FF4FD8"` or `"0xFF4FD8"`. Used wherever the mod prints the rarity's name. |
 | `order` | no | integer | `0` | Position on the ladder. Sorting in the Armory and the default fuse chain both read this. |
 | `fusable` | no | boolean | `true` | `false` takes the tier out of fusing completely, in both directions. Nothing fuses into it and nothing fuses out of it. |
@@ -263,7 +265,7 @@ IDs are global, the same way skin IDs are. If two packs both ship a `mythic.json
 
 The built-ins sit at orders 0, 100, 200, 300 and 400. The gaps are deliberate, so you can slot a tier between two of them without renumbering anything.
 
-> `name` is a literal string carried in the pack data, so setting it is enough and it displays correctly for everyone. To show that tier in other languages, add a `skin_lang` file to the pack with a `rarity.<id>` entry, which needs nothing installed on the client: see [Translating a Skin Pack](09-Translating-a-Skin-Pack). Overriding a built-in is still worth a second thought, since the shipped tiers already have translations in English, Russian and Ukrainian. Replacing `legendary.json` swaps those out for whatever literal `name` you wrote, so translate the replacement yourself if your players are not all on one language.
+> `name` is a literal string carried in the pack data, so setting it is enough and it displays correctly for everyone. To show that tier in other languages, add a `skin_lang` file to the pack with a `rarity.<id>` entry, which needs nothing installed on the client: see [Translating a Skin Pack](02-Making-a-Skin-Pack#translating-a-pack). Overriding a built-in is still worth a second thought, since the shipped tiers already have translations in English, Russian and Ukrainian. Replacing `legendary.json` swaps those out for whatever literal `name` you wrote, so translate the replacement yourself if your players are not all on one language.
 
 ### Shaping the fuse chain
 
@@ -329,6 +331,49 @@ A tier above `legendary`, costing more to reach, that you can't fuse out of:
 
 Nothing else is needed. `legendary` now fuses into `mythic` on its own, because `mythic` is the next fusable tier by order, and `mythic` becomes the top of the ladder because nothing sits above it. Players fusing a legendary see the cost of 5 in the item's tooltip.
 
+## Translating a pack
+
+The `name`, `description`, `collection` and `locked_text` you write above are the pack's own wording. A pack can ship translations of them, and of any rarity tiers it defines, so players see the Armory in their own language without installing anything.
+
+```
+data/<any_namespace>/skin_lang/<locale>.json
+```
+
+One flat object, the same shape as a Minecraft language file. The file name is the locale, so Russian is `ru_ru.json`.
+
+```json
+{
+  "skin.m4a1_cobra.name": "Кобра",
+  "skin.m4a1_cobra.description": "Бей быстро, бей тихо.",
+  "skin.m4a1_cobra.locked_text": "250 убийств из AK-47",
+  "collection.snake_pack": "Змеиный набор",
+  "rarity.rare": "Редкий"
+}
+```
+
+You never declare a key. They are derived from ids you already chose:
+
+| Key | Translates |
+|---|---|
+| `skin.<skin id>.name` | the skin's display name |
+| `skin.<skin id>.description` | its description |
+| `skin.<skin id>.locked_text` | its unlock hint |
+| `skin.<skin id>.collection` | that one skin's collection label |
+| `collection.<slug>` | a collection, everywhere it appears |
+| `rarity.<rarity id>` | a rarity tier, including ones you defined |
+
+A slug is the name lowercased with anything that is not a letter or digit turned into `_`, so `"Snake Pack"` becomes `collection.snake_pack`. Prefer `collection.<slug>`, which covers every skin in the set at once; the per-skin form exists for the odd case where one needs different wording, and it wins where both are present.
+
+Lookups fall back in order: the player's locale, then `en_us`, then the text in the skin file. A half-finished translation is a normal state, not an error, and nothing warns about it. That also makes `en_us.json` a good place to reword things centrally without editing every skin file.
+
+Because keys are derived from ids, a pack can contain nothing but a language file and still translate somebody else's pack. Drop it in `mcpskins/` alongside them. If two packs define the same key, the namespace that sorts later wins, consistently across reloads.
+
+Rarities use `rarity.<id>`, so the built-ins are `rarity.common` through `rarity.legendary` and a tier you added with id `mythic` is `rarity.mythic`. A rarity's optional `translation_key` field still works and is checked after `skin_lang`.
+
+Skin packs stay on the server, so clients are sent the table rather than the pack. A client asks for its language on join and whenever it changes language, and the server pushes a fresh table on `/reload`. Server-sent chat, like a fuse result, is resolved against that same language.
+
+Limits: 16384 entries per language, keys up to 128 characters, values up to 512, anything longer cut rather than dropped. Values are plain text, so formatting codes and JSON text components are not parsed. Weapon and attachment names themselves come from the gun pack, so translate those in its own language files.
+
 ## Summary table
 
 | Asset | Required? | Namespace | Path |
@@ -338,6 +383,6 @@ Nothing else is needed. `legendary` now fuses into `mythic` on its own, because 
 | Texture | Yes, to visually differ from stock | `mcpskins` (or the skin id's own namespace) | `textures/skins/<base_gun, ":"->"/">/<skin_id>.png` |
 | Inventory icon | No | Same as texture | `textures/skins/<base_gun, ":"->"/">/<skin_id>_icon.png` |
 
-That covers a normal skin from start to finish. If you want to change the weapon's actual shape, its HUD icon, or how it looks at a distance, that's all on the next page: [Advanced Rendering Overrides](03-Advanced-Rendering-Overrides).
+That covers a normal skin from start to finish. To change a weapon's actual shape, its HUD icon or how it looks at a distance, see [Advanced Rendering Overrides](03-Advanced-Rendering-Overrides). To skin an attachment or an item from another addon, see [Skinning Other Items](08-Skinning-Other-Items).
 
-Next: now that a skin exists and looks the part, learn how players actually get their hands on it, [Commands & Unlocking](04-Commands-and-Unlocking).
+Next: how players actually get their hands on a skin, in [Commands & Unlocking](04-Commands-and-Unlocking).
