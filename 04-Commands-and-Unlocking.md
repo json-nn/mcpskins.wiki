@@ -1,101 +1,64 @@
-# In-Game UI
+# Commands & Unlocking
 
-There are two separate places a player interacts with skins in-game: MCPSkins' own full-screen **Armory**, and a compact skin carousel embedded directly into TACZ's existing **weapon refit screen**. Both apply skins through the same server-validated path, so ownership rules are enforced identically no matter which one a player uses. Both are also drawn from the same set of textures, so reskinning one reskins the other (see [Reskinning the UI](#reskinning-the-ui) at the bottom).
+Registering a skin and giving it art (see [Making a Skin Pack](02-Making-a-Skin-Pack)) makes it exist. This page is about how a specific player actually comes to own it, and what they can do with ownership once they have it.
 
-## The Armory (full-screen catalog)
+## Ownership, in short
 
-Open it with the **K** key (default, rebindable in `Controls > Key Categories > MCPSkins`) or by typing `/mcpskins armory`. Unlike the carousel below, this one works even with an empty hand, it's a general browser, not tied to whatever's currently equipped.
+Every player has a personal, persistent set of unlocked skin IDs. It survives death, and syncs to their client automatically whenever it changes, or whenever they log in, respawn, or change dimension. A skin ID being in that set is the only thing that makes a skin "owned", there's no other requirement. The automatic `default:<base_gun>` entry for every weapon (see the previous page) is always treated as owned by everyone, with no entry needed.
 
-The Armory is a single panel centred over the world, laid out in three columns: browse on the left, look in the middle, decide on the right.
+## Starter skins, without a command
 
-### Header
+A skin pack can mark a skin `"unlocked": true` (see [Making a Skin Pack](02-Making-a-Skin-Pack#starter-skins)) and every player will own it automatically. The grant happens when a player joins and again after each `/reload`, so nobody has to run a command and nothing polls in the background.
 
-A search box on the left, then the filter and sort buttons on the right:
+This is the only way a skin enters a player's set without an operator or a fuse. Everything below is the manual route.
 
-- **Search** filters by skin name or weapon name. While a search is active it goes global across every weapon, not just the selected one, and each matching gun expands so you can see every hit at once.
-- **All / Owned / Locked** is one exclusive group.
-- **Custom model** is a separate toggle you can combine with any of the three above. It shows only skins shipping a full [geo-model replacement](03-Advanced-Rendering-Overrides#full-geo-model-replacement-advanced) rather than a plain re-texture.
-- **Sort** cycles Rarity, A-Z and Newest. Whatever you pick, a weapon's stock "Default" skin always sorts first.
+## Server commands: `/mcpskins`
 
-### Arsenal (left)
+These require operator permission (specifically, permission level ≥ the `adminCommandPermissionLevel` setting, default **4**, i.e. full op, configurable, see [Configuration](06-Configuration)).
 
-Every weapon that has at least one registered skin, with a count of how many. Attachments that have skins follow in their own section below the weapons, see [Attachment Skins](08-Skinning-Other-Items). The selected weapon expands in place to list its skins by name, each with a thin rarity-coloured spine and, if you don't own it yet, a padlock. Hovering a weapon shows its full name and skin count.
-
-### Stage (middle)
-
-The actual weapon item, rendered live with the currently selected skin applied. Drag to rotate, scroll to zoom, and it auto-rotates on its own until you touch it, then stays wherever you leave it. A rarity-tinted pool of light sits under it so it doesn't read as floating. Below the model: the collection name if the skin has one, the skin name, its rarity, and its description.
-
-### Skins (right)
-
-The same skins as visual tiles, two across, each with a rarity-coloured ring and the weapon's icon wearing that skin. Tiles carry a "NEW" badge for `is_new`, a "3D" marker for a custom model, a check for the skin you currently have equipped, and a padlock over anything you don't own.
-
-Under the tiles are up to two detail rows, and then the Equip button. The rows show whatever is most useful for the selected skin: if it's locked and the pack gave it a `locked_text` string, that's shown first, then the collection, then the rarity. A skin with nothing to say there simply gets fewer rows rather than blank ones.
-
-The Equip button reads **Equip**, **Equipped**, or **Locked** with a padlock, and is only active when you own the skin and are holding the matching weapon. If you're not holding it, clicking says so rather than failing silently.
-
-### Narrow windows
-
-The panel is capped in size and picks one of three width tiers. On a small window or a high GUI scale it drops a tier, using shorter filter labels and hiding the description, rather than crushing the three columns into unreadable slivers. It stays usable down to a 320x240 GUI.
-
-The header row is measured rather than assumed, which matters most in languages whose button captions are longer than the English ones. The search field always keeps at least about a third of the row; if the buttons will not fit in what is left, they fall back to their short captions, and only if that still does not fit are they shrunk and their captions trimmed. The search field is also clipped to its own box, so a long translated placeholder can never spill out over the buttons beside it. Nothing in the row can overlap in any language, at any window size or GUI scale.
-
-### Keyboard
-
-Tab switches between the arsenal and the tiles, the arrow keys move within whichever has focus, Enter equips, and Esc closes. Typing goes to the search box first.
-
-## The refit-screen carousel
-
-TACZ's own weapon refit/attachment screen gets a small toggle button overlaid onto it (default: top-right corner, next to TACZ's own attachment row, fully repositionable, see [Configuration](06-Configuration)). Clicking it switches the screen into "skin mode," which shows a horizontal, coverflow-style carousel of the currently held weapon's skins in a tray along the bottom of the screen.
-
-This picker only ever operates on whatever weapon you're currently holding (main hand or offhand), there's no weapon selector here, unlike the Armory. Attachment skins are not listed here for the same reason, use the Armory for those.
-
-- Scroll or click through the carousel to browse. The centred skin's name sits at the top of the tray, its status at the bottom, and a position counter in the corner.
-- Browsing a locked skin previews it instantly and purely visually, your weapon appears to change in your hands right there in the menu, but nothing is sent to the server and nothing about ownership changes. It's a local-only illusion that's undone the moment you close the screen (or immediately reverts if the preview setting is disabled server-side).
-- Clicking an owned skin actually equips it, this does go to the server for validation (see below), and a small confirmation toast appears on-screen once it's applied (configurable duration, can be disabled, see [Configuration](06-Configuration)).
-
-## What "equipping" actually does, under the hood
-
-Whether triggered from the Armory or the refit screen, applying a skin sends a request to the server, which:
-
-1. Confirms the player actually owns that skin ID (or has the configurable "equip bypass" permission, see [Configuration](06-Configuration), useful for admins/testers).
-2. Confirms the skin actually belongs to the weapon in the player's hand (you can't request an AK skin while holding an M4A1, the request is just silently ignored).
-3. Writes the skin ID onto the weapon's own data (again: the weapon's `GunId` never changes, only this separate value).
-4. Adds a small gray lore line to the weapon reading "Skinned by \<PlayerName\>" (with the name in gold), visible in its tooltip. This line is added, replaced, or removed automatically as skins are applied/changed/reverted to stock, you don't need to (and shouldn't) add it by hand in any skin pack.
-
-Because this always round-trips through the server, a locked-skin preview (client-only) and an actual equip (server-validated) are meaningfully different, only the latter is persistent or shows up for other players.
-
-Locked skins stay fully browsable in both UIs (subject to the `allowLockedSkinPreview` setting, on by default, see [Configuration](06-Configuration)). You can look at anything, you just can't equip what you don't own.
-
-## Reskinning the UI
-
-Every panel, tile, button and icon in both UIs is a texture, not a hardcoded colour, so a normal resource pack can repaint the whole thing without touching the mod. The files live at:
-
-```
-assets/mcpskins/textures/gui/sprites/armory/
-```
-
-Override any of them by shipping a file at the same path in your pack. The set is:
-
-| Sprite | Used for |
+| Command | Effect |
 |---|---|
-| `panel` | the Armory panel |
-| `tray` | the carousel tray, with its drop shadow baked into the border |
-| `stage` | the 3D preview backdrop |
-| `inset`, `inset_focus` | the search field, unfocused and focused |
-| `chip`, `chip_on` | filter, sort and Equip buttons, off and on |
-| `tile`, `tile_ring` | skin tiles and their rarity ring |
-| `row` | row highlights in the arsenal list, and the dimming over a locked tile |
-| `glow`, `rule_fade` | the floor pool under the model, and hairline rules |
-| `icon_search`, `icon_lock`, `icon_check` | the small 8x8 icons |
+| `/mcpskins give skin <player> <skinId>` | Directly unlocks one skin for a player. Nothing physical changes hands, it just flips the ownership flag. |
+| `/mcpskins give item <player> <skinId>` | Gives the player one physical unlock item pre-configured for that skin (see below), instead of unlocking it directly. |
+| `/mcpskins give all <player>` | Unlocks every registered skin (across every weapon) for a player in one go. Handy for testing, or VIP/admin players. |
+| `/mcpskins take skin <player> <skinId>` | Revokes one specific skin. |
+| `/mcpskins take skins <player>` | Wipes a player's entire unlocked-skins list back to nothing (they keep every weapon's `default:` skin, since that's never actually "in" the list). |
 
-The background sprites (`panel`, `tray`, `stage`, `inset`, `tile`, `chip`) are drawn exactly as you paint them. Nothing recolours or darkens them on the way to the screen, so replacing one gives you the result you authored, shadow and all. The only dimming the mod adds itself is the backdrop behind the Armory panel, which is the standard scrim every Minecraft screen draws over the world rather than part of any sprite.
+> **Naming quirk worth knowing about.** The `give skin` command's argument is internally called `gunId` in the mod's code, but functionally it expects a skin ID (the same value you wrote as `"id"` in your skin pack) rather than the weapon's own `GunId`. This doesn't affect how you use it, just don't let the parameter name in tab-completion throw you off.
 
-Two things to know before you repaint them.
+All three commands that take a skin/gun ID argument tab-complete against every currently known skin ID, so you rarely need to type one out by hand.
 
-The panel-shaped sprites are **nine-slice**, described by the `.png.mcmeta` next to each one. Minecraft stretches the corners not at all, the edges along one axis, and **tiles** the middle. It never stretches the middle. So keep all the detail in the border and keep the interior close to flat, or you'll see the pattern repeat across a wide panel. If you change a sprite's pixel size you have to change `width` and `height` in its `.mcmeta` to match.
+## The unlock item
 
-The white sprites (`row`, `tile_ring`, `rule_fade`, `glow` and the icons) are tinted at draw time by the mod, using the rarity colour or a UI accent. Keep them white and put the shape in the alpha channel. Painting a colour into them multiplies with the tint and won't do what you expect.
+Rather than editing a player's ownership list directly, you can hand out a physical, tradeable item that unlocks a specific skin when used. Get one via `/mcpskins give item <player> <skinId>`, this is strongly preferred over spawning the item in by hand (e.g. via `/give` with raw NBT), since the command validates that the skin ID actually exists and fills in the correct data for you.
 
-If you'd rather start from the originals than from scratch, the generator that produced them ships in the repository at `tools/armory_textures.py`. Editing the colour constants at the top and re-running it regenerates the whole set consistently.
+Using the item (right-click):
 
-Next: everything above has a knob to turn, button position, toast duration, fuse cost, permission levels, see [Configuration](06-Configuration).
+- If the player doesn't already own that skin: it's unlocked, a small chat message announces it (with the skin name in its label color, and a hover-preview of the weapon wearing it), and the item is consumed (unless the player is in creative-mode instant-build).
+- If they already own it: nothing happens, and they're told so, the item is not consumed on a failed/duplicate unlock.
+
+Hovering over an unused item in an inventory shows which skin it unlocks (or a warning if its skin ID doesn't match anything currently loaded, this can happen if a skin pack was removed after the item was given out).
+
+### Fusing: turning duplicates into something better
+
+Shift + right-click on an unlock item instead fuses it: it scans the player's entire inventory (not just the item in hand) for unlock items whose target skin sits in the same rarity tier as the one in hand, consumes a number of them, and grants back one unlock item from a higher tier.
+
+Out of the box that's the familiar `common` to `uncommon` to `rare` to `epic` to `legendary` ladder, costing 3 items a step. Both of those are adjustable. The chain follows whatever rarity tiers are loaded, in the order their definitions give them, and a pack can add tiers, reroute the chain, or change the cost per tier. See [Custom rarities](02-Making-a-Skin-Pack#custom-rarities) if you're building a pack. The rest of this section describes the behavior that holds either way.
+
+A few behaviors worth knowing:
+
+- The reward is rolled preferring a skin the player doesn't already own, only once every skin of the target tier is already owned does it start rolling duplicates.
+- Within a tier, skins can be weighted so some come up more often than others. By default they're all equally likely.
+- The top of the ladder is a dead end. Fusing an item that has nowhere higher to go tells the player so, and nothing is consumed.
+- A tier can also be marked as not fusable at all, in which case items of that tier can't be fused and nothing fuses into it either.
+- If a tier the fuse could land on has no skins registered yet, it's skipped rather than wasting the player's items. Only when there's nowhere left to land does the fuse fail with a "nothing to fuse into" message, and nothing is consumed then either.
+- Creative-mode players with instant-build don't need to actually hold the items, the inventory-scan/consumption step is skipped entirely for them, so it's a fast way to preview higher-rarity skins while building a pack, without needing a real inventory full of duplicates.
+- The whole feature can be turned off server-wide (`fusion.enabled`, see [Configuration](06-Configuration)).
+
+The unlock item's own tooltip always tells you the current cost and the most likely outcome for that specific item, so players don't need to know how the pack was configured.
+
+## The client-side Armory command
+
+`/mcpskins armory` opens the full-screen Armory catalog (see [In-Game UI](05-In-Game-UI)), this one needs no permission at all and runs entirely on the player's own client, since it's just opening a menu, not changing any data. `/mcpskins armory <skinId>` opens it pre-focused on a specific skin, this is what the clickable skin name in unlock/fuse chat messages uses under the hood, not something players typically type by hand.
+
+Next: what all of this actually looks like from inside the game, [In-Game UI](05-In-Game-UI).
