@@ -17,8 +17,27 @@ Before checking the JSON or the art, make sure the pack itself is actually being
 
 1. Did you actually reload it? `/reload` (or a world restart) re-scans every skin pack and rebuilds the registry from scratch, this also covers a pack you only just dropped into `mcpskins`, not only edits to an existing one.
 2. Check the log right after loading for a line like `Loaded N TACZ weapon skin configs.` If `N` is lower than you expect, or you see a `Failed to parse TACZ skin config: <file>` error above it, that specific file has a syntax or type error (missing required field, wrong type, etc.) and is being skipped entirely rather than partially loaded.
-3. Double check `base_gun` is spelled exactly like the gun pack registers it, including its namespace (`tacz:m4a1`, not `m4a1`). A typo here doesn't error, it just quietly creates skins for a weapon that doesn't exist.
+3. Double check `base_gun` is spelled exactly like the gun pack registers it, including its namespace (`tacz:m4a1`, not `m4a1`). A typo here doesn't error, but the skins won't appear: MCPSkins hides skins whose weapon TACZ hasn't loaded, and a misspelled id is indistinguishable from a missing gunpack. Look for the `Hiding skins for N item(s)` line described [below](#some-of-my-skins-vanished-and-the-log-says-they-are-hidden).
 4. Remember two files (in the same pack or two different packs) can't both configure the same `base_gun`, see the [one file per weapon](02-Making-a-Skin-Pack#one-file-per-weapon) note. Whichever loads last wins outright, the other's skins for that weapon disappear.
+
+### Some of my skins vanished, and the log says they are hidden
+
+Look for a line like this, once per reload:
+
+```
+[MCPSkins] Hiding skins for 2 item(s) TACZ has not loaded: tacz:does_not_exist, tacz:typo_here.
+Install the matching gunpack, or set hideUnavailableSkins=false to show them anyway.
+```
+
+MCPSkins hides skins whose base gun or attachment TACZ doesn't actually have, because the alternative is an Armory full of entries that render as missing textures and fusion rolls that hand out skins nobody can see. Hidden skins are left out of the Armory, the carousel, fuse pools, `/mcpskins give all`, command suggestions and the scripting API, and `/mcpskins give skin` refuses them with a message.
+
+The usual causes, in order of likelihood:
+
+1. A typo in `base_gun` or `base_attachment`. The id in the log is what your pack asked for, so compare it against the gun pack's own registry id.
+2. The gunpack genuinely isn't installed on that server, which is exactly what the feature is for.
+3. You're authoring against a gunpack you don't have locally. Set `content.hideUnavailableSkins` to `false` in the [server config](06-Configuration#server-settings) to see everything regardless.
+
+**Ownership is never touched by this.** Players who already own a hidden skin keep it, and it reappears unchanged once the gunpack is back. Adding the gunpack and running `/reload` is enough, no restart needed.
 
 ### The skin is selectable/ownable, but the weapon still looks stock
 
@@ -110,87 +129,63 @@ If fusing works for some tiers but not others, that's a pack-level setting rathe
 
 Yes. Both `base_gun` and the resource file paths explicitly support any `namespace:path` GunId, not just weapons under one particular namespace, this is by design, precisely so third-party/community gun packs work the same as any other weapon.
 
-## How it works, for the curious (and for contributors)
+## How it works, for the curious
 
-Feel free to stop reading here if you're just running a server, nothing below changes how you use the mod. This section exists mainly so that if you ever see one of the warnings above, you understand why it exists instead of just what to do about it.
+Nothing below changes how you use the mod. It is here so that if you hit one of the warnings above, you know why it exists rather than only what to do about it.
 
-### Skin packs don't need a world or a resource pack menu
+### Packs need no world and no resource pack menu
 
-Normally a resource pack has to be enabled by the player and a datapack has to be selected when a world is created (or added later through "Edit Data Packs"). MCPSkins sidesteps both: it scans `mcpskins` itself, server-side, and registers whatever it finds as a forced-active datapack for the `data/` half, the same mechanism that already makes a mod's own bundled data always active without you doing anything. That's also why it applies to worlds that already exist, there's no separate "enable this datapack" step to forget.
+MCPSkins scans `mcpskins` itself, server-side, and registers what it finds as a forced-active datapack for the `data/` half, the same mechanism that keeps a mod's own bundled data always active. That is why it applies to worlds that already exist: there is no "enable this datapack" step to forget.
 
-### Skin packs don't live on the client anymore
+### Packs do not live on the client
 
-The `assets/` half used to be scanned the same way, as a forced-active resource pack, which meant every client needed its own copy of the pack's actual textures and models sitting on disk to render anything. That's no longer true. `assets/` is scanned server-side too, but instead of being handed to clients as a pack, it's read as plain files and served over the network: the first time a client actually needs a specific file (a specific skin's texture, icon, HUD art, or geo-model, and only once it's actually about to render one), it asks the server for that one file by path, the server reads it, and sends it down in a few compressed chunks. The client keeps what it's fetched in memory for the rest of the session so it isn't asking twice for the same file, and forgets everything on disconnect or a resource reload.
+`assets/` is scanned server-side too, but instead of being handed to clients as a pack it is read as plain files and served over the network. The first time a client is actually about to render a given file, it asks the server for that one path, and the server sends it down in a few compressed chunks. The client keeps what it fetched for the rest of the session and forgets everything on disconnect or a resource reload.
 
-Two things fall out of that worth knowing if you're debugging something odd: nothing is pushed to a client up front at login, so joining a server isn't slower because it has a huge skin catalog, only what actually gets looked at ever gets sent. And because the fetch happens lazily, the very first time a given player sees a given skin there can be a frame or two where the base weapon shows before the network round-trip finishes, this is expected and not a bug, it resolves itself essentially instantly on any normal connection.
+Two consequences worth knowing while debugging. Nothing is pushed at login, so a huge catalogue does not slow joining, and only what gets looked at is ever sent. And because the fetch is lazy, the first time a player sees a given skin there can be a frame or two of the base weapon before the round trip finishes. That is expected, and instant on any normal connection.
 
-This is also why a full geo-model swap works slightly differently under the hood than it used to: TACZ's own asset pipeline never sees these files at all now, since there's no resource pack for it to scan. MCPSkins reads the geo-model JSON off the server, sends the bytes to the client, and hands the parsed result directly to TACZ's own internal model registry, the same registry TACZ's pipeline would have populated itself if the file had been a real resource pack entry. From TACZ's point of view the model is just there, it has no idea it didn't come from a pack.
+It also means a geo-model swap works differently than it used to: TACZ's asset pipeline never sees these files, because there is no resource pack for it to scan. MCPSkins reads the JSON off the server, sends the bytes, and hands the parsed result to TACZ's own model registry, the one its pipeline would have filled itself. From TACZ's side the model is simply there.
 
-### Rarities are data, and they travel with the skins
+### Rarities are data, and travel with the skins
 
-Rarity tiers aren't an enum baked into the mod. The five familiar ones are registered in code so that a server with no rarity files at all still works and every existing skin pack still loads, but they hold no special status beyond that: a pack can replace any of them by shipping a file with the same name, and add as many more as it likes.
+Rarity tiers are not an enum. The five familiar ones are registered in code so a server with no rarity files still works, but they hold no special status: a pack can replace any of them by name and add as many more as it likes.
 
-Because a client needs to know a tier's name, color and position to draw the Armory correctly, the whole rarity table is sent to each client alongside the skin registry, in the same packet rather than a separate one. That ordering is deliberate. Skins reference their tier by ID, so splitting the two would open a window where a client held skins whose tiers it couldn't resolve yet.
+A client needs each tier's name, colour and position to draw the Armory, so the whole table is sent alongside the skin registry, in the same packet. That ordering is deliberate, since skins reference tiers by id and splitting the two would leave a window where a client held skins whose tiers it could not resolve. It is also why tier names are plain strings rather than translation keys: a name that exists only in a pack has to travel in the data itself.
 
-This is also why rarity names are plain strings rather than translation keys by default: a name that only exists in the pack has to be able to travel in the data itself. Translating one is a separate path, covered next.
+### Texture companions, and why a skin texture is a plain SimpleTexture
 
-### Textures, their companions, and why a skin texture is a plain SimpleTexture
+Everything a skin texture carries beside the image itself, currently the animation `.mcmeta` and the LabPBR `_n` and `_s` maps, is handled as a *companion*. One declaration gives its suffix, whether this client wants it, and whether the texture must wait for it, so adding another map later is one entry rather than a new path through the pipeline.
 
-Everything a skin texture can carry beside the image itself, currently the animation `.mcmeta`
-and the LabPBR `_n` and `_s` maps, is handled as a *companion*: one declaration says what its
-suffix is, whether this client wants it at all, and whether the texture must wait for it.
-Adding another map later is one entry in that list rather than a new path through the pipeline.
+Companions are requested in the same breath as the texture, so a full set costs one round trip rather than one each, and the texture is held until every blocking companion settles. That matters twice: registering early would show an animated skin as an un-sliced strip, and would let a shader look for a PBR map that has not arrived and cache the miss for the session. A companion that comes back missing is the ordinary answer and simply releases the texture, as does one nobody answers, after the usual give-up.
 
-Companions are requested in the same breath as the texture, so a full set costs one round trip
-rather than one each, and the texture is held until every blocking companion has settled. That
-matters twice over: registering early would show an animated skin as an un-sliced strip, and it
-would let a shader look for a PBR map that has not arrived yet and cache the miss for the whole
-session. A companion that comes back missing is the ordinary answer and simply lets the texture
-proceed; so does one nobody ever answers, after the usual give-up.
+Bytes are published to a memory-backed client resource pack, which is what makes shader PBR possible at all: a shader finds a normal or specular map by appending a suffix to a texture's own location and asking the resource manager, so a texture that exists only as a GL handle is invisible to it. That pack is registered at startup so its namespace is known, and answers per call, so content arriving long after the last reload is still served.
 
-Bytes arrive over the network and are published to a memory-backed client resource pack, which
-is what makes shader PBR possible at all. A shader finds a normal or specular map by appending a
-suffix to a texture's own location and asking the resource manager for it, so a texture that
-exists only as a GL handle is invisible to it. That pack is registered at startup so its
-namespace is known, and answers per call, so content that arrives long after the last reload is
-still served.
-
-The texture is then registered as a plain `SimpleTexture`, and that detail is load-bearing. An
-earlier version used a `DynamicTexture`, which has no location for a shader to work from. A
-`SimpleTexture` subclass was then tried, and measured: Iris stopped requesting the maps
-entirely. Only the exact class works, so animation is driven from the outside, uploading frames
-to the texture's GL id rather than wrapping it. Do not turn it back into a subclass without
-re-checking that a shader still asks for the maps.
+The texture is then registered as a plain `SimpleTexture`, and that detail is load-bearing. An earlier version used a `DynamicTexture`, which has no location for a shader to work from. A `SimpleTexture` subclass was then tried and measured: Iris stopped requesting the maps entirely. Only the exact class works, so animation is driven from outside, uploading frames to the texture's GL id rather than wrapping it. Do not turn it back into a subclass without re-checking that a shader still asks for the maps.
 
 ### Animated textures, without an atlas
 
-A skin texture is not an atlas sprite, so nothing in the game ticks it and vanilla's animation support never sees it. Even a normal resource pack could not animate one of these, because animation in vanilla is a property of a texture atlas and a model texture never enters one.
+A skin texture is not an atlas sprite, so nothing in the game ticks it and vanilla's animation support never sees it. Even a normal resource pack could not animate one, because vanilla animation is a property of an atlas and a model texture never enters one.
 
-So the mod does that part itself, through the companion mechanism described above: the `.png.mcmeta` arrives with the texture, and the texture is held until it has, so an animated skin is registered once at the correct frame size and is never briefly drawn as a raw strip.
-
-For an animated texture the live texture is resized to one frame and the full strip is kept aside in memory. Each client tick the animator writes the current frame and uploads it to that texture's GL id, blending two frames when the pack asked to interpolate. Frames advance off one shared counter rather than per-texture state, so every animated skin on screen stays in step and none of them drift apart after a stall.
+The mod does that part itself through the companion mechanism above. The live texture is resized to one frame and the full strip kept aside in memory; each client tick the animator writes the current frame and uploads it to that GL id, blending two frames when the pack asked to interpolate. Frames advance off one shared counter, so every animated skin on screen stays in step and none drift after a stall.
 
 ### Translations travel per player, not per pack
 
-A skin pack's text (names, descriptions, collections, unlock hints, rarity tiers) is authored in the pack, and a pack never reaches the client, so a `lang/` folder in one would be read by nobody. Translations instead go in `data/<namespace>/skin_lang/<locale>.json` and are loaded server-side like any other datapack file, one table per locale, merged across every pack in a fixed namespace order so the result is identical on every reload.
+A pack never reaches the client, so a `lang/` folder in one would be read by nobody. Translations go in `data/<namespace>/skin_lang/<locale>.json`, load server-side like any datapack file, and merge across packs in a fixed namespace order so the result is identical on every reload.
 
-What reaches a client is one flat table for one language, not the whole set. The client asks for its own locale when it joins and again whenever it changes language, which it notices because a language switch triggers a resource reload; the server also pushes a fresh table on `/reload` so a wording change lands without anyone reconnecting. Nothing survives a disconnect, for the same reason nothing else does: two servers can use the same keys for different text.
+What reaches a client is one flat table for one language. The client asks for its locale on join and whenever it changes language, which it notices because a language switch triggers a resource reload, and the server pushes a fresh table on `/reload` so a wording change lands without reconnecting. Nothing survives a disconnect, since two servers can use the same keys for different text.
 
-Keys are derived from ids rather than declared, which is what lets a pack contain nothing but a language file and still translate skins it does not own. Lookups fall through locale, then `en_us`, then the literal text in the skin file, so a partial translation is a normal state and never logs anything.
+Keys are derived from ids rather than declared, which is what lets a pack contain nothing but a language file and still translate skins it does not own. Lookups fall through locale, then `en_us`, then the literal text in the skin file, so a partial translation never logs anything. Server-sent chat resolves against the language that player's client reported, so a fuse message matches their Armory.
 
-Server-sent chat resolves against the language that player's client reported in its settings, so a fuse message matches the Armory rather than falling back to the pack's own wording.
+### The core trick: a separate "which skin is this" value
 
-### The core trick: a second, independent "what skin is this" value
+TACZ identifies a weapon purely by its `GunId`. MCPSkins adds a second, entirely separate value recording which skin is applied, and never touches `GunId`. It is persistent across relogs and restarts, and server-authoritative: a client cannot fake owning or wearing a skin, and every equip round-trips through server validation, as described in [In-Game UI](05-In-Game-UI#what-equipping-actually-does-under-the-hood).
 
-TACZ identifies a weapon purely by its `GunId`. MCPSkins adds a second, completely separate piece of data to the item stack recording which skin (if any) is applied, and never touches `GunId` itself. This value is persistent (survives a relog/server restart) and server-authoritative (a client can't fake owning or wearing a skin it hasn't been granted, every equip round-trips through server validation, as described on the [In-Game UI page](05-In-Game-UI#what-equipping-actually-does-under-the-hood)).
+Rendering happens by intercepting the moment the mod being skinned asks "what does this item look like" and substituting a patched copy of the answer before it is drawn. That is why reskinning never disturbs attachments, ammo, or anything else being tracked on the item.
 
-Actually rendering the skin happens by intercepting the exact moment TACZ asks "what does this weapon look like" and, if a skin is set, substituting a patched copy of the answer, with the substitute texture/icon/HUD icon/geometry, before TACZ ever draws it. This is why re-skinning never disturbs attachments, ammo, or anything else TACZ itself is tracking on the item.
+### Why reflection, and why it is fork-specific
 
-### Why reflection, and why it's fork-specific
+TACZ exposes no official API for "swap this weapon's rendered model". Rather than duplicating a large, private, version-specific chunk of its asset-loading and model-parsing pipeline, which would drift out of sync over time, MCPSkins locates the few internal fields and constructors it needs by reflection, once per session. For geometry replacement specifically, both main and LOD, it hands the actual parsing back to TACZ's own code, so the result renders exactly as TACZ would render a real weapon with that model.
 
-TACZ-1.21.1 doesn't expose an official API for "swap this weapon's rendered model." Rather than duplicating a large, private, version-specific chunk of TACZ's own asset-loading and model-parsing pipeline (fragile in its own right, and guaranteed to drift out of sync with TACZ's actual behavior over time), MCPSkins locates the small number of internal fields/constructors it needs via Java reflection, once per session, and, for the full geometry-replacement path specifically (both the main model and the separate LOD model), hands the actual parsing back to TACZ's own code rather than re-implementing it. The result renders exactly as TACZ itself would render a "real" weapon with that model, because it is TACZ's own model-loading code doing the work.
-
-The tradeoff is exactly what you'd expect: this is tied to the internal shape of this specific TACZ-1.21.1 fork build, not a stable public contract. If a future build of the fork renames or restructures the handful of internal fields this depends on, the affected feature, and only that feature, stops working, with a warning logged once rather than a crash. Each layer is independently optional and fails soft:
+The tradeoff is the obvious one: this is tied to the internal shape of this particular fork build, not a stable contract. If a future build renames or restructures one of those internals, the affected feature alone stops working, with a warning logged once rather than a crash. Each layer is independently optional:
 
 | If this internal detail changes upstream... | ...this stops working | Everything else keeps working |
 |---|---|---|
@@ -201,4 +196,4 @@ The tradeoff is exactly what you'd expect: this is tied to the internal shape of
 | The 2D icon field (name unverified, several candidates tried) | Icon overrides | Texture, HUD, and any geometry replacement |
 | `sun.misc.Unsafe` being blocked by the JVM/environment | All texture/icon/HUD patching, and any geo-model or LOD replacement, all of it relies on the same low-level trick | Nothing, this would be unusual for a normal Minecraft install |
 
-None of these failure modes crash the game or the server, each one degrades to "that particular visual layer stays stock" and logs a one-time warning explaining exactly what to check (all quoted verbatim in the FAQ above). If you're maintaining a fork or updating past a TACZ version bump and skins stop rendering correctly, start by reading whatever warning appeared once at startup, it names the exact class/field it went looking for.
+None of these crash the game or the server. Each degrades to "that visual layer stays stock" and logs a one-time warning naming the exact class or field it went looking for, quoted verbatim in the FAQ above. If skins stop rendering after a TACZ version bump, start with that warning.
