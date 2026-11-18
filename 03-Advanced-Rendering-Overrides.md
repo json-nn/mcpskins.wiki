@@ -1,6 +1,6 @@
 # Advanced Rendering Overrides
 
-[Making a Skin Pack](02-Making-a-Skin-Pack) covers what most skins actually need: a registration entry, a texture, maybe a custom icon. This page is for going further: changing a weapon's actual shape, giving it a custom HUD icon, reskinning the separate low-detail model TACZ shows at a distance, animating any of its textures, or adding normal and specular maps for players running shaders. Everything on this page is optional, and everything fails quietly back to the base weapon's own asset if a file is missing or something doesn't line up. Adding none of it just means a skin behaves exactly as described on the previous page.
+[Making a Skin Pack](02-Making-a-Skin-Pack) covers what most skins actually need: a registration entry, a texture, maybe a custom icon. This page is for going further: changing a weapon's actual shape or its animations, giving it a custom HUD icon, reskinning the separate low-detail model TACZ shows at a distance, animating any of its textures, or adding normal and specular maps for players running shaders. Everything on this page is optional, and everything fails quietly back to the base weapon's own asset if a file is missing or something doesn't line up. Adding none of it just means a skin behaves exactly as described on the previous page.
 
 ## Full geo-model replacement (advanced)
 
@@ -45,9 +45,28 @@ MCPSkins doesn't reimplement TACZ's model parser, it asks TACZ's own code to par
 
 **Everything else stays the base weapon's**
 
-Animations, sounds and the base weapon's icon are untouched by a geo-model swap, only the shape changes. Pair it with a texture from [Making a Skin Pack](02-Making-a-Skin-Pack#the-texture) so the new shape is also re-colored, a geo-only skin with no matching texture shows the new shape wearing the old weapon's texture.
+Animations, sounds and the base weapon's icon are untouched by a geo-model swap, only the shape changes. To change animations too, see [Custom animations](#custom-animations) below. Pair it with a texture from [Making a Skin Pack](02-Making-a-Skin-Pack#the-texture) so the new shape is also re-colored, a geo-only skin with no matching texture shows the new shape wearing the old weapon's texture.
 
 The in-game Armory screen (see [In-Game UI](05-In-Game-UI)) marks any skin that loaded a geo-model override with a small badge, with a filter to show only those, handy for double-checking your own work after a `/reload`.
+
+## Custom animations
+
+A gun skin can bring its own animations, for example a flashier reload. They go in a dedicated folder, one file per skin:
+
+```
+assets/mcpskins/animations/skins/<base_gun, ":"->"/">/<skin_id>.animation.json
+```
+
+So skin `m4a1_spin` on `tacz:m4a1` uses `assets/mcpskins/animations/skins/tacz/m4a1/m4a1_spin.animation.json`. A skin id with its own namespace moves the file to that namespace, the same as its texture.
+
+The file is a normal Bedrock animation file, the same format gun packs use in their own `animations/` folder. You only include the animations you want to change. Each one replaces the weapon's animation of the same name, and everything you leave out keeps playing as before. The easiest start is to copy the weapon's own animation file, keep only the entries you're changing (say `reload_tactical` and `reload_empty`), and edit those.
+
+- Names must match the ones the weapon already uses, since TACZ picks animations by name. Open the gun pack's animation file to see them.
+- Bone names must match the model the skin shows: the weapon's own, or the skin's geo-model if it has one. A track for a bone the model lacks is silently skipped. The two TACZ ports can ship different models for the same gun, so check the one you're actually running (see [Getting Started](01-Getting-Started#requirements)).
+- Guns only. A weapon animated with glTF instead of Bedrock keeps its own animations, with one warning in the log.
+- If TACZ can't load the result, the skin keeps the weapon's animations and the log says why.
+
+Like the art, the file streams from the server, so `/reload` picks up edits. When it first arrives while you're holding the gun, the draw animation plays once.
 
 ## The HUD icon
 
@@ -207,6 +226,7 @@ step with the colours they describe.
 | Asset | Required? | Namespace | Path |
 |---|---|---|---|
 | Geo-model | No, only for a full shape change | The gun pack's own namespace | `geo_models/<base model's dir>/<base model file>__skin_<skin_id>.json` |
+| Animations | No, guns only | Same as texture | `animations/skins/<base_gun, ":"->"/">/<skin_id>.animation.json` |
 | HUD icon | No | Same as texture | `textures/skins/<base_gun, ":"->"/">/<skin_id>_hud.png` |
 | HUD icon, out of ammo | No | Same as texture | `textures/skins/<base_gun, ":"->"/">/<skin_id>_hud_empty.png` |
 | LOD texture | No, and only if the base weapon has an LOD | Same as texture | `textures/skins/<base_gun, ":"->"/">/<skin_id>_lod.png` |
