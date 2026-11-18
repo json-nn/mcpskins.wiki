@@ -68,11 +68,12 @@ MCPSkins loads every JSON file under any `data/*/skins/` folder, from every acti
 | Field | Required | Type | Description |
 |---|---|---|---|
 | `base_gun` | yes* | string | The exact `GunId` of the weapon this file adds skins for, **including its namespace**. This is the same value the gun pack itself registers the weapon under (e.g. `tacz:m4a1`, or `create_armorer:cannon` for a third-party gun pack). Copy it verbatim from the gun pack, don't guess. |
-
-> **Other addons.** `base_gun` and `base_attachment` are the TACZ families. Other TACZ addons get their own keys, for example `base_melee` for a LesRaisins knife. A file still names exactly one. See [Skinning Other Addons](08-Skinning-Other-Items).
 | `skins` | yes | array | The list of skins for this weapon. Can be empty, but there's not much point in that. |
+| `author` | no | string | Default author for every skin in the file. A skin's own `author` wins. Handy on a server running several packs, since the Armory shows it and its search matches it. |
 
 \* A file names either a `base_gun` or a `base_attachment`, never both. See [Attachment Skins](08-Skinning-Other-Items).
+
+> **Other addons.** `base_gun` and `base_attachment` are the TACZ families. Other TACZ addons get their own keys, for example `base_melee` for a LesRaisins knife. A file still names exactly one. See [Skinning Other Addons](08-Skinning-Other-Items).
 
 **Each entry in `skins`**
 
@@ -88,6 +89,11 @@ MCPSkins loads every JSON file under any `data/*/skins/` folder, from every acti
 | `locked_text` | no | string | `""` (none) | Free text saying how the skin is earned, e.g. `"250 kills with the AK-47"`. Shown beside the padlock while the skin is locked, on the Armory's detail rows and in the skin's tooltip. It is purely descriptive. Writing it here grants nothing and gates nothing, so treat it as a label for whatever progression you actually run. |
 | `unlocked` | no | boolean | `false` | Gives the skin to every player automatically, so a pack can ship starter skins without anyone running a command. See [Starter skins](#starter-skins) below. |
 | `weight` | no | integer | `1` | How likely this skin is to be the one handed out when a fuse lands on its tier, measured against its tier-mates. Higher means more common. Leave it off everywhere and every skin in a tier is equally likely. See [Custom rarities](#custom-rarities) for how to use it to make a chase skin genuinely rare. |
+| `author` | no | string | the file's `author` | Who made the skin. Shown in the Armory's detail panel. |
+| `subtitle` | no | string | `""` (none) | A short line under the name, to go with `description`. |
+| `limited` | no | boolean | `false` | Shows a "LIMITED" badge, like `is_new` shows "NEW". Purely visual. |
+| `variants` | no | array of ids | `[]` | Other skins in this file that are variants of this one. See [Variants and levels](#variants-and-levels). |
+| `levels` | no | array | `[]` | Kill goals that unlock variants. See [Variants and levels](#variants-and-levels). |
 
 > `name` and `description` are literal strings, not translation keys, so a skin file on its own needs no language file at all. To show them in another language, add a `skin_lang` file to the pack and MCPSkins derives the keys from the skin's `id`. See [Translating a Skin Pack](02-Making-a-Skin-Pack#translating-a-pack).
 
@@ -115,7 +121,7 @@ You never need to (and shouldn't) manually register a "no skin"/stock entry. MCP
 
 ### Optional fields are safe to omit
 
-If you're maintaining an older skin pack, you don't need to backfill `rarity`, `collection`, `description`, `is_new`, `weight`, `locked_text` or `unlocked`. A file with only `id`, `name` and `label_color` per skin loads exactly as before, with the optional fields defaulting as documented above.
+If you're maintaining an older skin pack, you don't need to backfill `rarity`, `collection`, `description`, `is_new`, `weight`, `locked_text`, `unlocked` or any of the newer fields (`author`, `subtitle`, `limited`, `variants`, `levels`). A file with only `id`, `name` and `label_color` per skin loads exactly as before, with the optional fields defaulting as documented above.
 
 ### Starter skins
 
@@ -223,6 +229,47 @@ golden_ak_pack/
 ```
 
 `golden_ak_pack` itself, folder or zipped, is what goes straight into `mcpskins/`.
+
+## Variants and levels
+
+A skin can have variants, other versions of itself such as a different colourway. Each variant is a normal skin entry in the same file, with its own id, name, rarity and art. The skin that lists them is the root.
+
+```json
+{
+  "base_gun": "tacz:ak47",
+  "author": "Laminate Works",
+  "skins": [
+    {
+      "id": "akm_laminate",
+      "name": "Laminate",
+      "label_color": "0xC8A060",
+      "subtitle": "Built to last.",
+      "variants": ["akm_laminate_blue", "akm_laminate_red", "akm_laminate_lv2", "akm_laminate_lv3"],
+      "levels": [
+        { "variant": "akm_laminate_lv2", "requires": { "kills": 100 } },
+        { "variant": "akm_laminate_lv3", "requires": { "kills": 500, "headshots": 50 } }
+      ]
+    },
+    { "id": "akm_laminate_blue", "name": "Laminate Blue", "label_color": "0x4488FF" },
+    { "id": "akm_laminate_red",  "name": "Laminate Red",  "label_color": "0xFF4444" },
+    { "id": "akm_laminate_lv2",  "name": "Laminate Mk II",  "label_color": "0xFFCC33" },
+    { "id": "akm_laminate_lv3",  "name": "Laminate Mk III", "label_color": "0xFF66FF" }
+  ]
+}
+```
+
+**Plain variants** (blue and red above) come free with the root. Whoever gets the root, by any route, gets them too. If you add a variant to a skin players already own, they receive it on their next join or `/reload`. Taking the root away takes its plain variants with it.
+
+**Level variants** are the ones named in `levels`. A player unlocks them by getting kills with a gun wearing the root or any of its variants. Progress is kept per player and per root, and a kill only counts if the player owns the skin the gun is wearing, so a looted gun levels nothing. When a level is reached the variant unlocks, the player gets a chat message, and the held gun switches to it. They can switch back to any level they've already reached.
+
+- The root is level 1, the first entry in `levels` is level 2, and so on. Levels are reached in order.
+- `requires` lists counters that must all be met: `kills`, `headshots` and `player_kills`, each a positive whole number. `player_kills` counts only kills on other players.
+- A level variant must also be listed in `variants`.
+- Level variants are kept when the root is taken away. They were earned.
+
+In the Armory, variants don't get their own tiles. The root's tile shows a dot per variant, and selecting it shows a strip of the variants to preview or equip, with progress toward the next level. Searching for a variant finds its root. In the refit carousel, variants come right after their root. Fusion never hands out a variant.
+
+A broken link is dropped with one warning in the log, and the skin itself still loads. That covers an unknown id, an id from another file, a skin listing itself, a variant with variants of its own, a variant claimed by two roots, and `default:` ids. A level with an unknown counter, a missing `requires`, or a variant not in `variants` is ignored the same way.
 
 ## Custom rarities
 
@@ -333,7 +380,7 @@ Nothing else is needed. `legendary` now fuses into `mythic` on its own, because 
 
 ## Translating a pack
 
-The `name`, `description`, `collection` and `locked_text` you write above are the pack's own wording. A pack can ship translations of them, and of any rarity tiers it defines, so players see the Armory in their own language without installing anything.
+The `name`, `description`, `subtitle`, `collection` and `locked_text` you write above are the pack's own wording. A pack can ship translations of them, and of any rarity tiers it defines, so players see the Armory in their own language without installing anything.
 
 ```
 data/<any_namespace>/skin_lang/<locale>.json
@@ -357,6 +404,7 @@ You never declare a key. They are derived from ids you already chose:
 |---|---|
 | `skin.<skin id>.name` | the skin's display name |
 | `skin.<skin id>.description` | its description |
+| `skin.<skin id>.subtitle` | its subtitle |
 | `skin.<skin id>.locked_text` | its unlock hint |
 | `skin.<skin id>.collection` | that one skin's collection label |
 | `collection.<slug>` | a collection, everywhere it appears |
