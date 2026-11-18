@@ -1,6 +1,6 @@
 # MCPSkins Wiki
 
-MCPSkins is a NeoForge 1.21.1 add-on for **[TACZ-1.21.1](https://github.com/MUKSC/TACZ-1.21.1)**, the community NeoForge port of *Timeless and Classics Zero*. It adds a skin system on top of it: reskinnable guns and attachments, unlock and ownership tracking, a full-screen Armory with a 3D preview, and a skin picker built into TACZ's own refit screen. If you have played a game with a gun-skin locker, this is that, for TACZ.
+MCPSkins is a NeoForge 1.21.1 add-on for *Timeless and Classics Zero*. It runs on both NeoForge ports of TACZ, the community **[MUKSC](https://github.com/MUKSC/TACZ-1.21.1)** one and the **[official](https://github.com/MCModderAnchor/TACZ/tree/1.21.1)** one. It adds a skin system on top of it: reskinnable guns and attachments, unlock and ownership tracking, a full-screen Armory with a 3D preview, and a skin picker built into TACZ's own refit screen. If you have played a game with a gun-skin locker, this is that, for TACZ.
 
 Skins come from skin packs: folders or `.zip` files dropped into a `mcpskins` folder next to `mods`. No resource pack menu, no world data packs, no `pack.mcmeta`. See [Getting Started](01-Getting-Started).
 
