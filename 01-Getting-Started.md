@@ -3,7 +3,13 @@
 ## Requirements
 
 - **Minecraft 1.21.1**, **NeoForge**.
-- **[TACZ-1.21.1](https://github.com/MUKSC/TACZ-1.21.1)**, the community NeoForge fork/port of TACZ that MCPSkins is built against. This is *not* the same as any official Fabric/Forge build of TACZ; MCPSkins reaches into this fork's internals via reflection (more on that in [Troubleshooting & Internals](07-Troubleshooting-and-Internals)), so results on a different TACZ build aren't guaranteed.
+- **TACZ for NeoForge 1.21.1**, either of the two ports. The same MCPSkins jar runs on both:
+  - the community port, [MUKSC/TACZ-1.21.1](https://github.com/MUKSC/TACZ-1.21.1), 1.1.7 or newer;
+  - the official port, [MCModderAnchor/TACZ](https://github.com/MCModderAnchor/TACZ/tree/1.21.1) (branch `1.21.1`), 1.2.0 or newer.
+
+  MCPSkins reaches into TACZ's internals via reflection (more on that in [Troubleshooting & Internals](07-Troubleshooting-and-Internals)), so other TACZ builds aren't guaranteed to work.
+
+  The two ports don't always ship the same model for the same gun. The official 1.2.0 M4A1, for example, has different bones and a different texture layout from the MUKSC one. A texture, model or animation made for one port's version of a gun may not fit the other's, so a pack for both needs its own copy for each.
 - At least one TACZ gun pack that adds the weapons you want to skin. MCPSkins doesn't add any guns itself, it re-skins whatever `tacz:modern_kinetic_gun` items already exist in your world.
 
 ## Installing
